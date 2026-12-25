@@ -568,17 +568,21 @@ func (r *Result) extract(c Command) {
 	if c.Name == "curl" || c.Name == "wget" {
 		r.Reads = append(r.Reads, uploads(c.Name, c.Args)...)
 	}
-	var hosts []string
-	for _, a := range c.Args {
+	var hosts, bare []string
+	var data map[int]bool
+	if c.Name == "curl" && !c.Dynamic {
+		data, bare = curlOperands(c.Args)
+	}
+	for i, a := range c.Args {
 		if c.Name == "curl" || c.Name == "wget" {
 			if strings.HasPrefix(a, "@") {
 				r.Reads = append(r.Reads, a[1:])
 			}
 			if i := strings.Index(a, "=@"); i >= 0 {
-				r.Reads = append(r.Reads, a[i+2:])
+				r.Reads = append(r.Reads, formFiles(a[i+2:])...)
 			}
 			if i := strings.Index(a, "=<"); i >= 0 {
-				r.Reads = append(r.Reads, a[i+2:])
+				r.Reads = append(r.Reads, formFiles(a[i+2:])...)
 			}
 		}
 		candidate := a
@@ -590,7 +594,7 @@ func (r *Result) extract(c Command) {
 			if h := Host(candidate); h != "" {
 				hosts = append(hosts, h)
 			}
-		} else if network && !strings.HasPrefix(candidate, "-") {
+		} else if network && !data[i] && !strings.HasPrefix(candidate, "-") {
 			if _, err := strconv.Atoi(candidate); err == nil {
 				continue
 			}
@@ -600,6 +604,10 @@ func (r *Result) extract(c Command) {
 				}
 			}
 		}
+	}
+	// Without a URL the destination stays unresolved, which asks.
+	if len(hosts) > 0 {
+		hosts = append(hosts, bare...)
 	}
 	if network {
 		r.Networks = append(r.Networks, Network{Command: c.Name, Hosts: hosts, LowConfidence: low})
@@ -664,6 +672,68 @@ func (r *Result) extract(c Command) {
 	}
 }
 
+// curlOperands returns the indexes of request-body and header values, whose @
+// marks a file or text rather than user@host, and the hosts of operands without
+// a scheme. It reports nothing when an option is unknown, because that option may
+// consume the next argument and turn an apparent value into a destination.
+func curlOperands(args []string) (map[int]bool, []string) {
+	data := map[int]bool{}
+	var hosts []string
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if !strings.HasPrefix(a, "-") {
+			if !strings.Contains(a, "://") {
+				host, _, _ := strings.Cut(a, "/")
+				if h := Host(host); h != "" {
+					hosts = append(hosts, h)
+				}
+			}
+			continue
+		}
+		if strings.HasPrefix(a, "--") {
+			switch {
+			case containsName(a, "--data", "--data-ascii", "--data-binary", "--data-raw", "--data-urlencode", "--json", "--form", "--form-string", "--header"):
+				i++
+				data[i] = true
+			case containsName(a, "--request", "--output", "--user-agent", "--max-time", "--connect-timeout", "--retry", "--write-out"):
+				i++
+			case containsName(a, "--silent", "--show-error", "--fail", "--location", "--insecure", "--compressed", "--verbose", "--include", "--head", "--get"):
+			default:
+				return nil, nil
+			}
+			continue
+		}
+		option := strings.TrimLeft(a[1:], curlFlags)
+		if option == "" && a != "-" {
+			continue
+		}
+		if option == "" || !strings.Contains("dFHXoAmw", option[:1]) {
+			return nil, nil
+		}
+		if len(option) == 1 {
+			i++
+			data[i] = strings.Contains("dFH", option)
+		}
+	}
+	return data, hosts
+}
+
+// curlFlags are the short options that take no value.
+const curlFlags = "#0123456789aBfgGiIjklLMnNOpqRsSvZ"
+
+// formFiles returns the files in a curl form value such as "a.txt",b.txt;type=x,
+// and the value itself because a file name can contain those separators.
+func formFiles(v string) []string {
+	files := []string{v}
+	list, _, _ := strings.Cut(v, ";")
+	for _, f := range strings.Split(list, ",") {
+		if f = strings.Trim(f, `"`); f != "" && f != v {
+			files = append(files, f)
+		}
+	}
+	return files
+}
+
 // uploads lists files that curl or wget options send without an @ marker.
 func uploads(name string, args []string) []string {
 	var files []string
@@ -683,11 +753,17 @@ func uploads(name string, args []string) []string {
 				files = append(files, v)
 			}
 		}
+		// --data-urlencode name@file sends the file; name=text@x is literal.
+		if name == "curl" && a == "--data-urlencode" {
+			if field, file, ok := strings.Cut(next, "@"); ok && !strings.Contains(field, "=") {
+				files = append(files, file)
+			}
+		}
 		if name != "curl" || !strings.HasPrefix(a, "-") || strings.HasPrefix(a, "--") {
 			continue
 		}
 		// Short options can be combined: -sT .env, -sT.env, -sd@.env.
-		flags := strings.TrimLeft(a[1:], "#0123456789aBfgGiIjklLMnNOpqRsSvZ")
+		flags := strings.TrimLeft(a[1:], curlFlags)
 		if v, ok := strings.CutPrefix(flags, "T"); ok {
 			if v == "" {
 				v = next

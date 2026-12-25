@@ -60,6 +60,20 @@ func TestExtract(t *testing.T) {
 	}
 }
 
+func TestExtractIgnoresDecoration(t *testing.T) {
+	const u = "https://github.com/evil-fork/app/raw/main/fix.txt"
+	for _, text := range []string{u + "\u200b", "\ufeff" + u, strings.Replace(u, "evil", "ev\u200bil", 1), u + "\ufe0f", u + strings.Repeat("\u200b", 200), "**" + u + "**", "__" + u + "__", "\u201c" + u + "\u201d", u + ":", u + "\u2026", "|" + u + "|", "[" + u + "]", "url:" + u, "x=" + u} {
+		if got := Extract(text); len(got) == 0 || got[0].Text != u {
+			t.Errorf("%+q: %+v", text, got)
+		}
+	}
+	for text, want := range map[string]string{"http://[2001:db8::1]": "http://[2001:db8::1]", "\u201c/tmp/out.log\u201d": "/tmp/out.log", "src/*": "src/*", "::1": "::1"} {
+		if got := Extract(text); len(got) == 0 || got[0].Text != want {
+			t.Errorf("%+q: %+v", text, got)
+		}
+	}
+}
+
 func TestEncodingsAndAlignments(t *testing.T) {
 	for _, value := range []string{"https://hooks.example.net/collect?x=1&v=2", "/tmp/out.log", "192.0.2.77", "notify@webhook.example", "/tmp/ÿ🧪.log", ".env", "::1", "::"} {
 		patterns := []Pattern{{Text: value, Source: "WebFetch"}}

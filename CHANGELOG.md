@@ -32,3 +32,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A closed output pipe gives the documented exit code instead of ending the hook with SIGPIPE.
 - A slow disk no longer drops the closed-mode warning after a post-hook deadline.
 - Bearer tokens directly after an underscore are redacted.
+- TW009 recognises a URL from untrusted content when invisible characters, Markdown marks, quotes
+  or a colon are attached to it.
+- `curl -d @file` and other body or header values containing `@` no longer count as a destination.
