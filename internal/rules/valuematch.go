@@ -86,6 +86,11 @@ func valueMatch(in Input) []string {
 		if source, yes := m.Match(arg); yes {
 			return []string{source}
 		}
+		if clean := valuematch.StripInvisible(arg); clean != arg {
+			if source, yes := m.Match(clean); yes {
+				return []string{source}
+			}
+		}
 	}
 	return nil
 }

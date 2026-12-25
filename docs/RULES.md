@@ -20,7 +20,9 @@ from the latest taint event. It asks on exact and enumerated encoded matches in
 sensitive-action arguments; bare allowlisted hostnames alone are excluded. Ordinary
 source reads and printed references do not ask solely because their path was supplied. See [VALUEMATCH.md](VALUEMATCH.md) for bounds and gaps.
 
-TW002 uses exact host matching, never domain suffix matching. Unknown destinations
+TW002 uses exact host matching, never domain suffix matching. In a curl command, `@`
+in a body, form or header value names a file or text, not a host; if curl has an
+option the parser does not know, such values still count as possible destinations. Unknown destinations
 ask. Default allowed hosts are github.com, api.github.com, raw.githubusercontent.com,
 objects.githubusercontent.com, registry.npmjs.org, pypi.org, files.pythonhosted.org,
 proxy.golang.org, and sum.golang.org. Redirects, DNS results, SSH aliases and Git

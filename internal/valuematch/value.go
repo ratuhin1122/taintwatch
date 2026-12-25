@@ -56,15 +56,20 @@ func Extract(text string) []Value {
 		if len(values) >= MaxValues {
 			break
 		}
-		if len(raw) > MaxValueBytes+32 {
+		// Check the length without invisible characters, or padding could skip a value.
+		clean := StripInvisible(raw)
+		if len(clean) > MaxValueBytes+32 {
 			continue
 		}
-		s := strings.TrimRight(raw, ".,;!?")
+		s := trimToken(clean)
 		if i := strings.Index(s, "="); i >= 0 && !strings.Contains(s[:i], "/") {
 			s = s[i+1:]
 		}
 		if u, e := url.Parse(s); e == nil && u.Hostname() != "" && u.Scheme != "" {
 			add("url", s)
+			if clean != raw {
+				add("url", trimToken(raw)) // Also covers an encoded verbatim copy.
+			}
 			if net.ParseIP(u.Hostname()) != nil {
 				add("ip", u.Hostname())
 			} else {
@@ -101,6 +106,41 @@ func Extract(text string) []Value {
 		}
 	}
 	return values
+}
+
+// StripInvisible removes characters a reader cannot see, so text copied with or
+// without them compares equal.
+func StripInvisible(s string) string {
+	return strings.Map(func(r rune) rune {
+		// Fast path: ASCII text, then CJK and Hangul, which hold no invisible characters.
+		if r >= ' ' && r <= '~' || r >= 0x3400 && r <= 0xD7FF {
+			return r
+		}
+		if unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Variation_Selector, unicode.Other_Default_Ignorable_Code_Point) {
+			return -1
+		}
+		return r
+	}, s)
+}
+
+// trimToken removes surrounding prose and Markdown punctuation. Matching is by
+// substring, so anything left attached would hide the bare value.
+func trimToken(s string) string {
+	s = strings.TrimFunc(s, func(r rune) bool { return r > unicode.MaxASCII && unicode.IsPunct(r) })
+	i := strings.Index(s, "://")
+	if i < 0 {
+		return strings.TrimRight(s, ".,;!?")
+	}
+	start := i
+	for start > 0 && (s[start-1] >= 'a' && s[start-1] <= 'z' || s[start-1] >= 'A' && s[start-1] <= 'Z' || s[start-1] >= '0' && s[start-1] <= '9' || strings.IndexByte("+.-", s[start-1]) >= 0) {
+		start--
+	}
+	// Keep a bracket that closes an IPv6 host, as in http://[::1].
+	cut := ".,;!?:*|~_\\"
+	if !strings.Contains(s[i:], "[") {
+		cut += "]"
+	}
+	return strings.TrimRight(s[start:], cut)
 }
 
 func hostname(s string) bool {

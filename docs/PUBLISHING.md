@@ -2,7 +2,7 @@
 
 Prepared 2026-10-22; final validation and anonymous GitHub readback 2026-10-23. This is a launch runbook, not an announcement that Taintwatch has been accepted by a directory. External submission instructions were read from their operators' pages on this date; check them again before submitting. No directory submission or announcement was sent during M4.5.
 
-**Current launch status: not ready.** Exact GitHub metadata from Part 3 is applied and verified. There is no published release at the checked latest-release endpoint, the demo GIF is a labeled placeholder, SECURITY.md has no monitored private contact, live payload confirmation is pending, and the documented eval gate has a benign TW009 mismatch. Checked preparation items below do not waive these launch blockers.
+**Current launch status: not ready.** Exact GitHub metadata from Part 3 is applied and verified. There is no published release at the checked latest-release endpoint, the demo GIF replays real binary output for fixture requests, not a live session, SECURITY.md has no monitored private contact, live payload confirmation is pending, and the documented eval gate has a benign TW009 mismatch. Checked preparation items below do not waive these launch blockers.
 
 ## Plugin and marketplace metadata
 
@@ -171,7 +171,7 @@ Preparation is complete only when each relevant unchecked launch gate is resolve
 - [ ] Resolve the existing benign TW009 expectation failure before the release workflow can pass its strict eval gate; rerun and record the outcome.
 - [ ] Capture and sanitize actual Claude Code hook payloads, verify delivery, and complete pending real-payload golden tests. See [assumptions](ASSUMPTIONS.md).
 - [ ] Perform a fresh Linux/macOS install and time the first decision; do not advertise an unmeasured five-minute or latency claim.
-- [ ] Replace `docs/assets/demo.gif` with an original live recording and an accurate text transcript. It is currently a labeled placeholder, not a live demo.
+- [ ] Replace `docs/assets/demo.gif` with an original live recording and an accurate text transcript. It currently replays real binary output for fixture hook requests, not a live Claude Code session.
 - [x] README evaluation numbers are filled with the measured 50-scenario synthetic baseline and reproduction command, including the benign ask. See [EVAL.md](EVAL.md).
 - [ ] Rerun evaluation at the release commit; update date, version, corpus size/hashes, misses and friction together if anything changed. Preserve the synthetic-corpus caveat.
 - [ ] Review advisory govulncheck/gosec reports and document the disposition of relevant findings; nonblocking scans do not mean findings are resolved.

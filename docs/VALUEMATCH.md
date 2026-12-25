@@ -12,7 +12,9 @@ The extractor recognizes URL tokens with a scheme/host, ASCII DNS names, IPv4 an
 IPv6 literals, email-like addresses, slash/backslash paths, dotfiles and dotted
 names. Dotted names are ambiguous between hosts and filenames. This is a bounded
 token heuristic: quoted paths containing spaces, unusual punctuation, IDNs and
-arbitrary prose references to filenames are not fully modeled. It does not fetch,
+arbitrary prose references to filenames are not fully modeled. Invisible characters
+are ignored in the content and in action arguments, and Markdown marks, quotes and
+punctuation around a URL are trimmed. It does not fetch,
 resolve, normalize symlinks or execute anything.
 
 For each original it precomputes standard and URL-safe base64, padded and unpadded;
