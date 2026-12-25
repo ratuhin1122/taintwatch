@@ -704,6 +704,6 @@ Commands are shown as `[session state] tool: argument`. `$W` is the test's tempo
 | S18.13 | UNTESTED | `` /plugin marketplace add, /plugin install, /taintwatch:doctor, claude --plugin-dir (interactive Claude Code session; see docs/MANUAL_E2E.md) `` | reason in the name | documented commands |
 | S18.20 | PASS | `` relative links in README and docs resolve `` | 122 links | docs |
 | S18.21 | PASS | `` README does not claim eval exits nonzero (it exits 0, S15.02) `` |  | docs consistency |
-| S18.22 | PASS | `` RULES.md names the parser version in go.mod (v3.14.1) `` |  | docs consistency |
+| S18.22 | PASS | `` RULES.md names the parser version in go.mod `` |  | docs consistency |
 | S18.23 | PASS | `` STABILIZATION.md is free of mojibake `` |  | docs consistency |
 | S18.24 | PASS | `` VALUEMATCH.md is free of mojibake `` |  | docs consistency |

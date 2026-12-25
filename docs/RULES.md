@@ -27,7 +27,7 @@ proxy.golang.org, and sum.golang.org. Redirects, DNS results, SSH aliases and Gi
 remote configuration are not resolved. These host exceptions are not a promise
 that sending secrets to an allowed host is safe.
 
-The parser uses mvdan.cc/sh/v3/syntax v3.14.1: [module declaration](https://github.com/mvdan/sh/blob/v3.14.1/go.mod).
+The parser uses mvdan.cc/sh/v3/syntax v3.15.0: [module declaration](https://github.com/mvdan/sh/blob/v3.15.0/go.mod).
 It visits Bash syntax without executing anything, retaining commands, pipelines,
 lists, redirections, heredocs, substitutions and subshells. Literal quoting and
 common wrappers are recognized. Literal shell `-c` scripts and eval are inspected
