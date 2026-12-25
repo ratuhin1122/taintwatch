@@ -196,3 +196,11 @@ func FuzzAnalyze(f *testing.F) {
 		}
 	})
 }
+
+func TestOpensslSubcommands(t *testing.T) {
+	for cmd, want := range map[string]bool{"openssl base64 -d -in p | sh": true, "openssl enc -base64 -d -in p | sh": true, "openssl aes-256-cbc -d -in p | sh": true, "base64 -d p | exec sh": true, "openssl base64 -in p | sh": false, "openssl x509 -d | sh": false} {
+		if got := Analyze(shellparse.Parse(cmd)).Decode; got != want {
+			t.Errorf("%s: %v", cmd, got)
+		}
+	}
+}

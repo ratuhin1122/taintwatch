@@ -47,3 +47,9 @@ func TestRedaction(t *testing.T) {
 		t.Fatalf("error not wrapped: %v", err)
 	}
 }
+
+func TestBearerAfterUnderscore(t *testing.T) {
+	if got := Redact("mcp__x_" + fakeCredential("Bearer ", "privatevalue12345")); strings.Contains(got, "privatevalue") {
+		t.Fatal(got)
+	}
+}

@@ -36,3 +36,10 @@ fuzz:
 
 clean:
 	rm -rf build
+
+# End-to-end tests against the compiled binary (Linux/macOS; elsewhere use
+# `bash e2e/docker.sh`). E2E_ARGS: -run REGEX, -v, -perf, -jobs N.
+.PHONY: e2e
+e2e:
+	$(MAKE) build VERSION=e2e
+	$(GO) run -tags e2e ./e2e $(E2E_ARGS)

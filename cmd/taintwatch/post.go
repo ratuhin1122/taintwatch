@@ -17,6 +17,7 @@ type postOutcome struct {
 	failure string
 	closed  bool
 	help    string
+	lost    bool // the guard gave up on the worker; its observation must be marked lost
 }
 
 func runPost(args []string, stdin io.Reader, stdout, stderr io.Writer) int {

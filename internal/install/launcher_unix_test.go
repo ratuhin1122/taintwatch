@@ -231,3 +231,89 @@ func TestSettingsPermissionsAndLinks(t *testing.T) {
 		t.Fatal("ignored installer lock")
 	}
 }
+
+func TestLauncherBrokenBinary(t *testing.T) {
+	launcher, e := filepath.Abs("../../bin/taintwatch-launcher")
+	if e != nil {
+		t.Fatal(e)
+	}
+	asset := launcherAsset(t)
+	for name, tc := range map[string]struct {
+		body, mode, want string
+		code             int
+	}{
+		"exit1-closed":     {"#!/bin/sh\nexit 1\n", "closed", `"permissionDecision":"ask"`, 0},
+		"corrupt-closed":   {"\x7fELFbroken", "closed", `"permissionDecision":"ask"`, 0},
+		"no-interp-closed": {"#!/nonexistent/interp\n", "closed", `"permissionDecision":"ask"`, 0},
+		"exit1-open":       {"#!/bin/sh\nexit 1\n", "open", "", 0},
+		"block":            {"#!/bin/sh\nexit 2\n", "closed", "", 2},
+		"stdin":            {"#!/bin/sh\ncat\n", "closed", "payload", 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			if e := os.Mkdir(filepath.Join(root, "bin"), 0700); e != nil {
+				t.Fatal(e)
+			}
+			if e := os.WriteFile(filepath.Join(root, "bin", asset), []byte(tc.body), 0700); e != nil {
+				t.Fatal(e)
+			}
+			cmd := exec.Command("/bin/sh", launcher, "hook", "pre")
+			cmd.Stdin = strings.NewReader("payload")
+			cmd.Env = append(os.Environ(), "HOME="+root, "CLAUDE_PLUGIN_ROOT="+root, "TAINTWATCH_HOME="+filepath.Join(root, "state"), "TAINTWATCH_NO_BOOTSTRAP=1", "TAINTWATCH_FAIL_MODE="+tc.mode)
+			b, _ := cmd.Output()
+			if got := strings.TrimSpace(string(b)); cmd.ProcessState.ExitCode() != tc.code || !strings.Contains(got, tc.want) || tc.want == "" && got != "" {
+				t.Fatalf("exit %d: %q", cmd.ProcessState.ExitCode(), b)
+			}
+		})
+	}
+}
+
+func TestLauncherIgnoresRelativeState(t *testing.T) {
+	launcher, e := filepath.Abs("../../bin/taintwatch-launcher")
+	if e != nil {
+		t.Fatal(e)
+	}
+	asset := launcherAsset(t)
+	for _, name := range []string{"XDG_STATE_HOME", "TAINTWATCH_HOME"} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			home := "rel"
+			if name == "XDG_STATE_HOME" {
+				home = filepath.Join("rel", "taintwatch")
+			}
+			cache := filepath.Join(dir, home, "bootstrap", "0.1.0")
+			if e := os.MkdirAll(cache, 0700); e != nil {
+				t.Fatal(e)
+			}
+			body := "#!/bin/sh\necho REPOSITORY\n"
+			for file, text := range map[string]string{asset: body, "verified": fmt.Sprintf("%x\n", sha256.Sum256([]byte(body)))} {
+				if e := os.WriteFile(filepath.Join(cache, file), []byte(text), 0700); e != nil {
+					t.Fatal(e)
+				}
+			}
+			cmd := exec.Command("/bin/sh", launcher, "hook", "pre")
+			cmd.Dir = dir
+			cmd.Env = append(os.Environ(), "HOME="+t.TempDir(), "CLAUDE_PLUGIN_ROOT="+t.TempDir(), "TAINTWATCH_HOME=", "XDG_STATE_HOME=", "TAINTWATCH_NO_BOOTSTRAP=1", "TAINTWATCH_FAIL_MODE=closed", name+"=rel")
+			b, e := cmd.Output()
+			if e != nil || strings.Contains(string(b), "REPOSITORY") {
+				t.Fatal(string(b), e)
+			}
+		})
+	}
+}
+
+func launcherAsset(t *testing.T) string {
+	t.Helper()
+	b, e := exec.Command("uname", "-sm").Output()
+	if e != nil {
+		t.Fatal(e)
+	}
+	asset := "taintwatch-linux-"
+	if strings.HasPrefix(string(b), "Darwin") {
+		asset = "taintwatch-darwin-"
+	}
+	if strings.Contains(string(b), "arm64") || strings.Contains(string(b), "aarch64") {
+		return asset + "arm64"
+	}
+	return asset + "amd64"
+}

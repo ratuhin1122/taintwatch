@@ -121,7 +121,7 @@ func TestBinaryAuditSecretsAndModes(t *testing.T) {
 	invoke(prompt, "hook", "prompt")
 	// Free-form operator reasons are redacted by known patterns, not omitted.
 	// Keep the opaque canary in tool bodies/arguments, whose omission is stronger.
-	invoke(nil, "clear", "--session", session, "--reason", knownSecrets)
+	invoke(nil, "clear", "--session", session, "--reason", knownSecrets, "--yes")
 	if auditRecords == 0 {
 		t.Fatal("no persisted audit records were inspected")
 	}

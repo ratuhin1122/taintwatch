@@ -58,7 +58,33 @@ func openRegular(path string, flags int) (*os.File, error) {
 	return f, nil
 }
 
+// lostPath is written without the lock when a hook cannot get it in time. Its
+// presence alone marks the session degraded, so contention cannot hide a source.
+func (s *Store) lostPath(id string) string {
+	return filepath.Join(s.sessions, SanitizeSessionID(id)+".lost")
+}
+func (s *Store) markLost(id string) error {
+	f, err := openRegular(s.lostPath(id), os.O_CREATE|os.O_WRONLY)
+	if err != nil {
+		return err
+	}
+	return f.Close()
+}
+
 func (s *Store) load(id string, now time.Time) (Session, error) {
+	session, err := s.loadFile(id, now)
+	if err != nil || session.Degraded {
+		return session, err
+	}
+	// Any entry counts, and so does an unreadable one: this must never fail clean.
+	if _, err := os.Lstat(s.lostPath(id)); !errors.Is(err, os.ErrNotExist) {
+		session.Degraded = true
+		session.DegradedReason = "post observation lost: state lock busy"
+	}
+	return session, nil
+}
+
+func (s *Store) loadFile(id string, now time.Time) (Session, error) {
 	f, err := openRegular(s.sessionPath(id), os.O_RDONLY)
 	if errors.Is(err, os.ErrNotExist) {
 		return Session{ID: id, CreatedAt: now, UpdatedAt: now}, nil
@@ -106,6 +132,7 @@ func (s *Store) update(id string, change func(*Session, time.Time) error) (Sessi
 		if err != nil {
 			return err
 		}
+		wasDegraded := session.Degraded
 		if err := change(&session, now); err != nil {
 			return fmt.Errorf("modify session: %w", err)
 		}
@@ -124,6 +151,11 @@ func (s *Store) update(id string, change func(*Session, time.Time) error) (Sessi
 		}
 		if err := atomicWrite(path, b); err != nil {
 			return err
+		}
+		if wasDegraded && !session.Degraded { // explicit clear
+			if err := os.Remove(s.lostPath(id)); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return fmt.Errorf("remove observation-loss marker: %w", err)
+			}
 		}
 		result = session
 		return nil
@@ -198,7 +230,7 @@ func (s *Store) cleanup(now time.Time, active string) error {
 	// lock remains held, so cooperating writers cannot refresh a scanned file.
 	if len(entries) < 256 {
 		for _, entry := range entries {
-			if entry.Name() != active && sessionFilename(entry.Name()) {
+			if entry.Name() != active && sessionFilename(strings.Replace(entry.Name(), ".lost", ".json", 1)) {
 				if err := inspect(entry); err != nil {
 					return err
 				}
@@ -226,7 +258,7 @@ func (s *Store) cleanup(now time.Time, active string) error {
 		}()
 	}
 	for _, entry := range entries {
-		if entry.Name() != active && sessionFilename(entry.Name()) {
+		if entry.Name() != active && sessionFilename(strings.Replace(entry.Name(), ".lost", ".json", 1)) {
 			jobs <- entry
 		}
 	}

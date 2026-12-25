@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 )
 
@@ -24,6 +26,9 @@ func main() {
 	// This final watchdog cannot reliably emit context through a broken transport.
 	var watchdog *time.Timer
 	if len(os.Args) >= 3 && os.Args[1] == "hook" && (os.Args[2] == "post" || os.Args[2] == "pre" || os.Args[2] == "prompt") {
+		// A closed stdout must surface as a write error, so that finishPre can choose
+		// the documented exit code, instead of killing the process with SIGPIPE.
+		signal.Ignore(syscall.SIGPIPE)
 		watchdogClosed.Store(initialClosed(os.Args[3:]))
 		pre := os.Args[2] == "pre"
 		watchdog = time.AfterFunc(hookHardTimeout, func() {
@@ -62,7 +67,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	case "allow", "disallow":
 		return runAllow(name, args[1:], stdin, stdout, stderr)
 	case "clear":
-		return runClear(args[1:], stdout, stderr)
+		return runClear(args[1:], stdin, stdout, stderr)
 	case "install", "uninstall", "doctor":
 		return runInstallation(name, args[1:], stdout, stderr)
 	case "hook":

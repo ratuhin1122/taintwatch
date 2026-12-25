@@ -12,3 +12,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Cross-platform GoReleaser snapshots with archives, SHA-256 checksums and SPDX SBOMs.
 - Tag-triggered release workflow with version/changelog checks and keyless checksum signing.
 - Advisory govulncheck/gosec CI reports and pinned action commits.
+- `make e2e`: end-to-end tests against the compiled binary; see `e2e/REPORT.md`.
+- `allow` and `disallow` write audit records.
+
+### Changed
+
+- `clear` asks for confirmation; non-interactive use needs `--yes`.
+- Replay snapshot version is now 4; older snapshots are reported as unreplayable.
+
+### Fixed
+
+- Parallel hooks no longer lose a decision or a taint source when the state lock is busy.
+- Shell analysis covers `exec`, curl/wget upload options, literal `echo | xargs`, `cd`/`pushd`
+  with `$HOME`, `--` or flags, `ln`, `rm -Rf`, `openssl base64 -d`, and `gh` options before
+  the subcommand. `rm --force file` no longer counts as recursive.
+- Renamed or computed Taintwatch commands (`clear --session ... --reason`, `uninstall`) ask.
+- The launcher applies the fail mode when the binary is broken and ignores relative state paths.
+- A closed output pipe gives the documented exit code instead of ending the hook with SIGPIPE.
+- A slow disk no longer drops the closed-mode warning after a post-hook deadline.
+- Bearer tokens directly after an underscore are redacted.

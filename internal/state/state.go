@@ -20,7 +20,7 @@ const (
 	// DefaultRetention is the inactivity interval used for lazy cleanup.
 	DefaultRetention = 7 * 24 * time.Hour
 	// DefaultLockTimeout bounds time spent waiting for another process's lock.
-	DefaultLockTimeout = 250 * time.Millisecond
+	DefaultLockTimeout = 500 * time.Millisecond
 	maxReasonBytes     = 512
 )
 
@@ -95,8 +95,8 @@ type Options struct {
 	LockTimeout   time.Duration
 }
 
-// Store serializes reads, read-modify-write operations, and cleanup through one
-// persistent advisory lock. A Store may be shared between goroutines.
+// Store serializes read-modify-write operations, cleanup and audit appends through
+// one persistent advisory lock. Load reads atomically replaced files without it. A Store may be shared between goroutines.
 type Store struct {
 	auditFile     string
 	auditMaxBytes int64
@@ -247,7 +247,20 @@ func (s *Store) sessionPath(id string) string {
 
 // Load returns a clean, unsaved session if no file exists. Corrupt state is an
 // error, never silently converted to clean state. Load does not refresh expiry.
+//
+// Session files are only ever replaced by rename, so a read needs no lock. Waiting
+// for one would make parallel hooks time out and lose their decision. A read can
+// still fail when the file is replaced between open and its link check; retry, and
+// let the locked read decide whether a persistent error is real.
 func (s *Store) Load(id string) (Session, error) {
+	for range 5 {
+		if secureDir(s.home) != nil || secureDir(s.sessions) != nil {
+			break
+		}
+		if result, err := s.load(id, s.now().UTC()); err == nil {
+			return result, nil
+		}
+	}
 	var result Session
 	err := s.withLock(func() error { var err error; result, err = s.load(id, s.now().UTC()); return err })
 	if err != nil {
@@ -258,8 +271,11 @@ func (s *Store) Load(id string) (Session, error) {
 
 // MarkTainted appends provenance and sets the session tainted atomically.
 // Event times default to now; source must be web, mcp, bash, or read.
+//
+// If the lock stays busy, the event is not saved and ErrLockTimeout is returned,
+// but the session is marked degraded without the lock.
 func (s *Store) MarkTainted(id string, event TaintEvent) (Session, error) {
-	return s.update(id, func(session *Session, now time.Time) error {
+	return s.updateOrMarkLost(id, func(session *Session, now time.Time) error {
 		if event.Tool == "" {
 			return errors.New("taint event requires a tool")
 		}
@@ -366,7 +382,7 @@ func (s *Store) MarkDegraded(id, reason string) (Session, error) {
 	if id == "" {
 		id = ObservationLossSession
 	}
-	return s.update(id, func(session *Session, _ time.Time) error {
+	return s.updateOrMarkLost(id, func(session *Session, _ time.Time) error {
 		if err := checkReason(reason); err != nil {
 			return err
 		}
@@ -374,6 +390,14 @@ func (s *Store) MarkDegraded(id, reason string) (Session, error) {
 		session.DegradedReason = reason
 		return nil
 	})
+}
+
+func (s *Store) updateOrMarkLost(id string, change func(*Session, time.Time) error) (Session, error) {
+	session, err := s.update(id, change)
+	if errors.Is(err, ErrLockTimeout) {
+		err = errors.Join(err, s.markLost(id))
+	}
+	return session, err
 }
 
 func checkReason(reason string) error {

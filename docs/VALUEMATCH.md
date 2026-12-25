@@ -50,7 +50,7 @@ signal even on an allowlisted host. This does not establish destination ownershi
 ## Bounds and privacy
 
 - Scan the first 1 MiB of response string data; retain at most 32 unique originals
-  per event, each 4â€“256 bytes (valid IP literals may be shorter), and at most 32
+  per event, each 4–256 bytes (valid IP literals may be shorter), and at most 32
   variants per original.
 - Consider at most the newest 128 taint events and 64 retained indicators per
   pre-hook, with a total pattern budget of 128 KiB. The automaton has at most one

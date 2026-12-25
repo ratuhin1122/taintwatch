@@ -5,7 +5,7 @@ umask 077
 version=0.1.0
 root=${CLAUDE_PLUGIN_ROOT:-$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)}
 fail() {
-    printf '%s\n' 'taintwatch: binary unavailable; run taintwatch doctor or install a verified local binary' >&2
+    printf '%s\n' 'taintwatch: binary unavailable or failed; run taintwatch doctor or install a verified local binary' >&2
     mode=${TAINTWATCH_FAIL_MODE:-}
     # Without the binary we cannot safely merge YAML. Existing policy means
     # unknown fail mode: conservatively ask rather than silently weaken it.
@@ -22,13 +22,28 @@ fail() {
     case "$mode:$*" in
         open:*) ;;
         *:'hook pre'*)
-            printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"Taintwatch binary is unavailable; enforcement could not run. Confirm this action or repair the installation."}}'
+            printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"Taintwatch binary is unavailable or failed; enforcement could not run. Confirm this action or repair the installation."}}'
             ;;
         *:'hook post'*)
             printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"Taintwatch enforcement is unavailable; confirm sensitive actions with the user until the installation is repaired."}}'
             ;;
     esac
     case "${1:-}" in hook) exit 0;; *) exit 1;; esac
+}
+# Hooks run the binary as a child: exec would leave nobody to apply the fail mode
+# when it is corrupt, not executable or crashes. A working hook exits 0, or 2 to
+# block. Such failures print nothing on stdout, so the fallback JSON stays valid.
+launch() {
+    program=$1
+    shift
+    case "${1:-} ${2:-}" in
+        'hook pre'|'hook post'|'hook prompt') ;;
+        *) exec "$program" "$@";;
+    esac
+    code=0
+    "$program" "$@" || code=$?
+    case $code in 0|2) exit "$code";; esac
+    fail "$@"
 }
 case $(uname -sm) in
     'Linux x86_64'|'Linux amd64') os=linux; arch=amd64;;
@@ -38,9 +53,14 @@ case $(uname -sm) in
     *) fail "$@";;
 esac
 asset=taintwatch-$os-$arch
-if [ -x "$root/bin/$asset" ]; then exec "$root/bin/$asset" "$@"; fi
-if command -v taintwatch >/dev/null 2>&1; then exec taintwatch "$@"; fi
-cache_home=${TAINTWATCH_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}/taintwatch}
+if [ -x "$root/bin/$asset" ]; then launch "$root/bin/$asset" "$@"; fi
+if command -v taintwatch >/dev/null 2>&1; then launch taintwatch "$@"; fi
+# A relative directory would resolve inside the current repository, which could then
+# supply the "verified" binary. Ignore it, as the XDG specification requires.
+state_home=${XDG_STATE_HOME:-}
+case $state_home in /*) ;; *) state_home=$HOME/.local/state;; esac
+cache_home=${TAINTWATCH_HOME:-}
+case $cache_home in /*) ;; *) cache_home=$state_home/taintwatch;; esac
 cache=$cache_home/bootstrap/$version
 for dir in "$cache_home" "$cache_home/bootstrap" "$cache"; do
     [ ! -L "$dir" ] || fail "$@"
@@ -54,7 +74,7 @@ if [ -f "$cache/verified" ] && [ -x "$cache/$asset" ]; then
     if command -v sha256sum >/dev/null 2>&1; then actual=$(sha256sum "$cache/$asset" | awk '{print $1}');
     elif command -v shasum >/dev/null 2>&1; then actual=$(shasum -a 256 "$cache/$asset" | awk '{print $1}');
     else fail "$@"; fi
-    if [ "$actual" = "$expected" ]; then exec "$cache/$asset" "$@"; fi
+    if [ "$actual" = "$expected" ]; then launch "$cache/$asset" "$@"; fi
     fail "$@"
 fi
 # Hook wiring disables download bootstrap so network waits cannot precede the
@@ -79,4 +99,4 @@ printf '%s\n' "$expected" > "$cache/verified"
 rm -f -- "$tmp/checksums.txt"
 rmdir -- "$tmp"
 trap - EXIT HUP INT TERM
-exec "$cache/$asset" "$@"
+launch "$cache/$asset" "$@"

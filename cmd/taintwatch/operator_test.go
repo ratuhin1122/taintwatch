@@ -15,7 +15,7 @@ func TestConfirmation(t *testing.T) {
 		yes, terminal, ok bool
 	}{{"y\n", false, false, false}, {"\n", false, true, false}, {"n\n", false, true, false}, {"y\n", false, true, true}, {"yes\n", false, true, true}, {"", true, false, true}} {
 		var out bytes.Buffer
-		e := confirmChange(strings.NewReader(tc.answer), &out, tc.yes, tc.terminal)
+		e := confirmChange(strings.NewReader(tc.answer), &out, "Apply?", tc.yes, tc.terminal)
 		if (e == nil) != tc.ok {
 			t.Fatal(tc, e)
 		}

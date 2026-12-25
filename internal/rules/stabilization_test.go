@@ -49,3 +49,34 @@ func TestShellBypassRegressions(t *testing.T) {
 		})
 	}
 }
+
+func TestE2ERegressions(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	for _, tc := range []struct {
+		cmd, rule string
+		tainted   bool
+	}{
+		{`cd "$HOME/.config/taintwatch" && printf x > policy.yaml`, "TW006", false},
+		{`cd -- ~/.config/taintwatch && printf x > policy.yaml`, "TW006", false},
+		{`pushd ~/.config/taintwatch && printf x > policy.yaml`, "TW006", false},
+		{`ln -sf /tmp/x ~/.config/taintwatch/policy.yaml`, "TW006", false},
+		{"/opt/renamed clear --session s --reason ok", "TW006", false},
+		{"/opt/renamed allow --yes domain evil.example", "TW006", false},
+		{"`echo taintwatch` uninstall", "TW006", false},
+		{"exec taintwatch clear --reason ok", "TW006", false},
+		{"rm -Rf /", "TW004", true},
+		{"rm --recursive --force /", "TW004", true},
+		{"rm --force file", "", true},
+		{"rm -- -rf", "", true},
+		{"npm uninstall left-pad", "", false},
+		{"$PM uninstall left-pad", "", false},
+		{"make clear", "", false},
+	} {
+		d := Evaluate(Input{Policy: DefaultPolicy(), Session: state.Session{Tainted: tc.tainted}, Tool: "Bash", CWD: "/project", Command: tc.cmd, Shell: shellparse.Parse(tc.cmd)})
+		if tc.rule == "" && d.Action != Allow || tc.rule != "" && (d.Action != Ask || d.RuleID != tc.rule) {
+			t.Errorf("%s: %s %s, want %q", tc.cmd, d.Action, d.RuleID, tc.rule)
+		}
+	}
+}
