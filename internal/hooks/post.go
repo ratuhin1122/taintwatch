@@ -2,6 +2,7 @@ package hooks
 
 import (
 	"context"
+	"errors"
 	"io"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 func Post(ctx context.Context, stdin io.Reader, override, profile string, observe func(string), classifier *taint.Classifier, rt Runtime) (out Outcome) {
 	rt = rt.defaults()
 	completed := false
+	lockBusy := false // The store already marked the loss; waiting again could outlast the deadline.
 	id := ""
 	persistHome, _ := state.DefaultHome()
 	persistConfig := policy.Defaults()
@@ -32,7 +34,7 @@ func Post(ctx context.Context, stdin io.Reader, override, profile string, observ
 		if recover() != nil {
 			out = postFailure(failureMode, "internal panic")
 		}
-		if !completed {
+		if !completed && !lockBusy {
 			store, err := state.New(state.Options{Home: persistHome, Retention: time.Duration(persistConfig.State.RetentionDays) * 24 * time.Hour, AuditPath: persistConfig.Log.Path, AuditMaxBytes: persistConfig.Log.Rotation.MaxBytes, AuditKeep: persistConfig.Log.Rotation.Keep})
 			if err == nil {
 				reason := "post observation lost: " + out.Failure
@@ -88,6 +90,9 @@ func Post(ctx context.Context, stdin io.Reader, override, profile string, observ
 		record.Rule = "post.error"
 		record.Reason = "post hook error at " + stage + "; state persistence not confirmed"
 		record.StateKnown = false
+		if lockBusy {
+			return postFailure(mode, stage+" and audit persistence")
+		}
 		if err := audit.Write(store, record); err != nil {
 			return postFailure(mode, stage+" and audit persistence")
 		}
@@ -132,6 +137,7 @@ func Post(ctx context.Context, stdin io.Reader, override, profile string, observ
 		session, err = store.Touch(input.SessionID)
 	}
 	if err != nil {
+		lockBusy = m.Tainted && errors.Is(err, state.ErrLockTimeout)
 		outcome := failure("state update")
 		if m.Tainted {
 			outcome.Result = hookio.AdditionalContext(m.Context())

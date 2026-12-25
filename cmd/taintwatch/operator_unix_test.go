@@ -24,7 +24,7 @@ func TestClearRedactsReason(t *testing.T) {
 	}
 	reason := ("reviewed " + fakeCredential("token=", "privateValue123456789"))
 	var out, errOut bytes.Buffer
-	if code := run([]string{"clear", "--session", "redact", "--reason", reason}, strings.NewReader(""), &out, &errOut); code != 0 {
+	if code := run([]string{"clear", "--session", "redact", "--reason", reason, "--yes"}, strings.NewReader(""), &out, &errOut); code != 0 {
 		t.Fatal(code, errOut.String())
 	}
 	log, e := os.ReadFile(filepath.Join(home, "audit.jsonl"))
@@ -62,7 +62,7 @@ func TestClearAcceptsStatusSessionKey(t *testing.T) {
 		t.Fatal(e)
 	}
 	var out, errOut bytes.Buffer
-	if code := run([]string{"clear", "--session", state.SanitizeSessionID(id), "--reason", "reviewed"}, strings.NewReader(""), &out, &errOut); code != 0 {
+	if code := run([]string{"clear", "--session", state.SanitizeSessionID(id), "--reason", "reviewed", "--yes"}, strings.NewReader(""), &out, &errOut); code != 0 {
 		t.Fatal(code, errOut.String())
 	}
 	current, e := s.Load(id)
@@ -136,7 +136,7 @@ func TestClearAuditAndNoSilentMutations(t *testing.T) {
 		t.Fatal(e)
 	}
 	var out, errOut bytes.Buffer
-	code := run([]string{"clear", "--session", "target", "--reason", "reviewed content"}, strings.NewReader(""), &out, &errOut)
+	code := run([]string{"clear", "--session", "target", "--reason", "reviewed content", "--yes"}, strings.NewReader(""), &out, &errOut)
 	if code != 0 {
 		t.Fatal(code, errOut.String())
 	}
@@ -174,7 +174,7 @@ func TestClearRequiresAuditAndNeverAutomatic(t *testing.T) {
 		t.Fatal(e)
 	}
 	var out, errOut bytes.Buffer
-	if code := run([]string{"clear", "--reason", "reviewed"}, strings.NewReader(""), &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "not cleared") {
+	if code := run([]string{"clear", "--reason", "reviewed", "--yes"}, strings.NewReader(""), &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "not cleared") {
 		t.Fatal(code, errOut.String())
 	}
 	current, e := s.Load("latest")
@@ -204,5 +204,63 @@ func TestUnwritableStateDirectory(t *testing.T) {
 				assertFailure(t, post, mode, strings.NewReader(payload), nil)
 			})
 		}
+	}
+}
+
+func TestClearNeedsConfirmation(t *testing.T) {
+	home := postHome(t)
+	s, e := state.New(state.Options{Home: home})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = s.MarkTainted("s", state.TaintEvent{Tool: "WebFetch", Source: state.SourceWeb, Reason: "untrusted"}); e != nil {
+		t.Fatal(e)
+	}
+	var out, errOut bytes.Buffer
+	code := run([]string{"clear", "--session", "s", "--reason", "reviewed"}, strings.NewReader("y\n"), &out, &errOut)
+	current, e := s.Load("s")
+	if code != 1 || !strings.Contains(errOut.String(), "--yes") || e != nil || !current.Tainted {
+		t.Fatal(code, errOut.String(), current, e)
+	}
+	if _, e = os.Stat(filepath.Join(home, "audit.jsonl")); !os.IsNotExist(e) {
+		t.Fatal("refused clear was audited as requested", e)
+	}
+}
+
+func TestPolicyChangesAreAudited(t *testing.T) {
+	home := postHome(t)
+	var out, errOut bytes.Buffer
+	for _, name := range []string{"allow", "disallow"} {
+		if code := run([]string{name, "domain", "ok.example", "--yes"}, strings.NewReader(""), &out, &errOut); code != 0 {
+			t.Fatal(name, code, errOut.String())
+		}
+	}
+	log, e := os.ReadFile(filepath.Join(home, "audit.jsonl"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	for _, rule := range []string{"policy.allow.requested", "policy.allow", "policy.disallow.requested", "policy.disallow"} {
+		if !strings.Contains(string(log), `"rule":"`+rule+`"`) {
+			t.Error("missing", rule, string(log))
+		}
+	}
+	// Without an audit log the policy stays as it was.
+	p, e := policy.UserPath()
+	if e != nil {
+		t.Fatal(e)
+	}
+	before, _ := os.ReadFile(p)
+	if e = os.Remove(filepath.Join(home, "audit.jsonl")); e != nil {
+		t.Fatal(e)
+	}
+	if e = os.Mkdir(filepath.Join(home, "audit.jsonl"), 0700); e != nil {
+		t.Fatal(e)
+	}
+	errOut.Reset()
+	if code := run([]string{"allow", "domain", "evil.example", "--yes"}, strings.NewReader(""), &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "not changed") {
+		t.Fatal(code, errOut.String())
+	}
+	if after, _ := os.ReadFile(p); !bytes.Equal(before, after) {
+		t.Fatal("policy changed without an audit record")
 	}
 }

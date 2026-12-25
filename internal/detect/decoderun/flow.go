@@ -635,6 +635,20 @@ func shortFlag(arg string, r rune) bool {
 	}
 	return strings.ContainsRune(arg[1:], r)
 }
+
+// opensslCipher reports subcommands whose -d option decodes: enc, and the cipher
+// names that openssl accepts directly (openssl base64 -d, openssl aes-256-cbc -d).
+func opensslCipher(command string) bool {
+	if oneOf(command, "enc", "base64", "chacha20", "zlib") {
+		return true
+	}
+	for _, p := range []string{"aes", "aria", "bf", "camellia", "cast", "des", "idea", "rc2", "rc4", "rc5", "seed", "sm4"} {
+		if strings.HasPrefix(command, p) {
+			return true
+		}
+	}
+	return false
+}
 func producer(name string, args []string) (origin, bool) {
 	if informational(args) {
 		return 0, false
@@ -688,7 +702,7 @@ func producer(name string, args []string) (origin, bool) {
 	if name == "xxd" && positionals >= 2 {
 		stdout = false
 	}
-	if name == "openssl" && (len(args) == 0 || args[0] != "enc") {
+	if name == "openssl" && (len(args) == 0 || !opensslCipher(args[0])) {
 		decoder = false
 	}
 	if decoder {

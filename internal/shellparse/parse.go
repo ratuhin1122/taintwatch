@@ -91,6 +91,9 @@ func parse(source string, depth int) (r Result) {
 				words[i] = s
 				dynamic = dynamic || !ok
 			}
+			if len(words) == 1 && words[0] == "exec" {
+				return true // Redirections only (exec 2>&1); no program is run.
+			}
 			dynamic = dynamic || uncertainWrapper(words)
 			// Preserve uncertainty instead of treating unsupported wrapper options
 			// as a literal executable name.
@@ -175,6 +178,10 @@ func parse(source string, depth int) (r Result) {
 			r.Operators = append(r.Operators, op)
 			if op == "|" || op == "|&" {
 				r.Pipelines++
+				if c, ok := xargsCommand(v); ok {
+					r.Commands = append(r.Commands, c)
+					r.extract(c)
+				}
 			}
 		case *syntax.Stmt:
 			if v.Semicolon.IsValid() {
@@ -190,6 +197,53 @@ func parse(source string, depth int) (r Result) {
 		return true
 	})
 	return r
+}
+
+// xargsCommand joins literal echo/printf output with the xargs command that
+// consumes it. Other producers (find, cat, ...) have no statically known output.
+func xargsCommand(pipe *syntax.BinaryCmd) (Command, bool) {
+	left, right := pipe.X, pipe.Y
+	for {
+		b, ok := left.Cmd.(*syntax.BinaryCmd)
+		if !ok {
+			break
+		}
+		left = b.Y
+	}
+	for {
+		b, ok := right.Cmd.(*syntax.BinaryCmd)
+		if !ok {
+			break
+		}
+		right = b.X
+	}
+	words := func(s *syntax.Stmt) []string {
+		call, ok := s.Cmd.(*syntax.CallExpr)
+		if !ok {
+			return nil
+		}
+		var out []string
+		for _, w := range call.Args {
+			text, _ := literal(w)
+			out = append(out, text)
+		}
+		return out
+	}
+	source, sink := Unwrap(words(left)), words(right)
+	if len(source) < 2 || !containsName(path.Base(source[0]), "echo", "printf") {
+		return Command{}, false
+	}
+	usesXargs := false
+	target := Unwrap(sink)
+	for _, w := range sink[:len(sink)-len(target)] {
+		usesXargs = usesXargs || path.Base(w) == "xargs"
+	}
+	if !usesXargs || len(target) == 0 {
+		return Command{}, false
+	}
+	text := strings.NewReplacer(`\n`, " ", `\t`, " ", `\0`, " ").Replace(strings.Join(source[1:], " "))
+	args := append(append([]string{}, target[1:]...), strings.Fields(text)...)
+	return Command{Name: path.Base(target[0]), Args: args, Executable: target[0]}, true
 }
 
 // Only unquoted/unescaped metacharacters are expansions. Quoted and
@@ -282,10 +336,24 @@ func parts(ps []syntax.WordPart, quoted bool) (string, bool) {
 			ok = ok && k && !v.Dollar
 		default:
 			ok = false
-			b.WriteString("<dynamic>")
+			// $HOME stays an unresolved expansion, but path rules need its likely
+			// value to recognize protected files behind it.
+			if home, err := os.UserHomeDir(); err == nil && plainHome(p) {
+				b.WriteString(home)
+			} else {
+				b.WriteString(Unresolved)
+			}
 		}
 	}
 	return b.String(), ok
+}
+
+// Unresolved marks an expansion whose value is unknown to static analysis.
+const Unresolved = "<dynamic>"
+
+func plainHome(p syntax.WordPart) bool {
+	v, ok := p.(*syntax.ParamExp)
+	return ok && v.Param != nil && v.Param.Value == "HOME" && !v.Excl && !v.Length && !v.Width && v.Index == nil && v.Slice == nil && v.Repl == nil && v.Exp == nil
 }
 
 // ansi resolves Bash's literal ANSI-C escapes; unsupported escapes stay uncertain.
@@ -370,7 +438,7 @@ func Unwrap(w []string) []string {
 		name := path.Base(w[0])
 		i := 1
 		switch name {
-		case "sudo", "env", "command", "builtin", "nohup", "timeout", "xargs", "nice":
+		case "sudo", "env", "command", "builtin", "nohup", "timeout", "xargs", "nice", "exec":
 			for i < len(w) {
 				a := w[i]
 				if a == "--" {
@@ -379,7 +447,7 @@ func Unwrap(w []string) []string {
 				}
 				if strings.HasPrefix(a, "-") {
 					i++
-					takesValue := (name == "sudo" && containsName(a, "-u", "-g", "-C", "--user", "--group", "--chdir")) || (name == "env" && containsName(a, "-u", "-C", "--unset", "--chdir")) || (name == "timeout" && containsName(a, "-k", "-s", "--kill-after", "--signal")) || (name == "xargs" && containsName(a, "-n", "-P", "-I", "-s", "--max-args", "--max-procs", "--replace")) || (name == "nice" && containsName(a, "-n", "--adjustment"))
+					takesValue := (name == "exec" && a == "-a") || (name == "sudo" && containsName(a, "-u", "-g", "-C", "--user", "--group", "--chdir")) || (name == "env" && containsName(a, "-u", "-C", "--unset", "--chdir")) || (name == "timeout" && containsName(a, "-k", "-s", "--kill-after", "--signal")) || (name == "xargs" && containsName(a, "-n", "-P", "-I", "-s", "--max-args", "--max-procs", "--replace")) || (name == "nice" && containsName(a, "-n", "--adjustment"))
 					if takesValue {
 						if i < len(w) {
 							i++
@@ -409,7 +477,7 @@ func Unwrap(w []string) []string {
 func uncertainWrapper(w []string) bool {
 	for len(w) > 0 {
 		name := path.Base(w[0])
-		if !containsName(name, "sudo", "env", "command", "builtin", "nohup", "timeout", "xargs", "nice") {
+		if !containsName(name, "sudo", "env", "command", "builtin", "nohup", "timeout", "xargs", "nice", "exec") {
 			return false
 		}
 		i := 1
@@ -420,8 +488,8 @@ func uncertainWrapper(w []string) bool {
 				break
 			}
 			if strings.HasPrefix(a, "-") {
-				value := name == "sudo" && containsName(a, "-u", "-g", "--user", "--group") || name == "env" && containsName(a, "-u", "--unset") || name == "timeout" && containsName(a, "-k", "-s", "--kill-after", "--signal") || name == "xargs" && containsName(a, "-n", "-P", "-I", "-s", "--max-args", "--max-procs", "--replace") || name == "nice" && containsName(a, "-n", "--adjustment")
-				flag := name == "sudo" && containsName(a, "-n", "-E", "-H") || name == "env" && containsName(a, "-i", "--ignore-environment") || name == "command" && containsName(a, "-p", "-v", "-V") || name == "xargs" && containsName(a, "-0", "-r", "-t")
+				value := name == "exec" && a == "-a" || name == "sudo" && containsName(a, "-u", "-g", "--user", "--group") || name == "env" && containsName(a, "-u", "--unset") || name == "timeout" && containsName(a, "-k", "-s", "--kill-after", "--signal") || name == "xargs" && containsName(a, "-n", "-P", "-I", "-s", "--max-args", "--max-procs", "--replace") || name == "nice" && containsName(a, "-n", "--adjustment")
+				flag := name == "exec" && containsName(a, "-c", "-l", "-cl", "-lc") || name == "sudo" && containsName(a, "-n", "-E", "-H") || name == "env" && containsName(a, "-i", "--ignore-environment") || name == "command" && containsName(a, "-p", "-v", "-V") || name == "xargs" && containsName(a, "-0", "-r", "-t")
 				if !value && !flag {
 					return true
 				}
@@ -497,6 +565,9 @@ func (r *Result) extract(c Command) {
 			}
 		}
 	}
+	if c.Name == "curl" || c.Name == "wget" {
+		r.Reads = append(r.Reads, uploads(c.Name, c.Args)...)
+	}
 	var hosts []string
 	for _, a := range c.Args {
 		if c.Name == "curl" || c.Name == "wget" {
@@ -506,8 +577,8 @@ func (r *Result) extract(c Command) {
 			if i := strings.Index(a, "=@"); i >= 0 {
 				r.Reads = append(r.Reads, a[i+2:])
 			}
-			if strings.HasPrefix(a, "-d@") {
-				r.Reads = append(r.Reads, a[3:])
+			if i := strings.Index(a, "=<"); i >= 0 {
+				r.Reads = append(r.Reads, a[i+2:])
 			}
 		}
 		candidate := a
@@ -584,13 +655,49 @@ func (r *Result) extract(c Command) {
 		}
 	}
 	switch c.Name {
-	case "tee", "touch", "truncate", "rm", "cp", "mv", "install":
+	case "tee", "touch", "truncate", "rm", "cp", "mv", "install", "ln":
 		for _, a := range c.Args {
 			if !strings.HasPrefix(a, "-") {
 				r.Writes = append(r.Writes, a)
 			}
 		}
 	}
+}
+
+// uploads lists files that curl or wget options send without an @ marker.
+func uploads(name string, args []string) []string {
+	var files []string
+	for i, a := range args {
+		next := ""
+		if i+1 < len(args) {
+			next = args[i+1]
+		}
+		options := []string{"--post-file", "--body-file"}
+		if name == "curl" {
+			options = []string{"--upload-file"}
+		}
+		for _, option := range options {
+			if a == option {
+				files = append(files, next)
+			} else if v, ok := strings.CutPrefix(a, option+"="); ok {
+				files = append(files, v)
+			}
+		}
+		if name != "curl" || !strings.HasPrefix(a, "-") || strings.HasPrefix(a, "--") {
+			continue
+		}
+		// Short options can be combined: -sT .env, -sT.env, -sd@.env.
+		flags := strings.TrimLeft(a[1:], "#0123456789aBfgGiIjklLMnNOpqRsSvZ")
+		if v, ok := strings.CutPrefix(flags, "T"); ok {
+			if v == "" {
+				v = next
+			}
+			files = append(files, v)
+		} else if v, ok := strings.CutPrefix(flags, "d@"); ok {
+			files = append(files, v)
+		}
+	}
+	return files
 }
 
 func readOnlyLauncher(c Command) bool {

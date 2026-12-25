@@ -1,0 +1,6 @@
+PASS binary: version e2e
+PASS hooks: standalone pre/post hooks are wired
+WARN Claude Code: 9.9.9; exact minimum for all hook features is unverified; validate and test real hook delivery
+PASS state: directory permissions are 0700
+PASS policy: effective policy is valid
+PASS dry-run: WebFetch taints; Read .env requires confirmation (in memory)

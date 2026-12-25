@@ -89,6 +89,8 @@ func Render(w io.Writer, h audit.History, asJSON bool) error {
 		}
 		if r.Hook == "UserPromptSubmit" {
 			fmt.Fprintln(&b, "Taint: unchanged (prompt telemetry only).")
+		} else if r.Session == audit.PolicySession {
+			fmt.Fprintln(&b, "Scope: user policy; no session was involved.")
 		} else if !r.StateKnown {
 			fmt.Fprintln(&b, "Taint: unknown (state was unavailable).")
 		} else if r.Tainted {

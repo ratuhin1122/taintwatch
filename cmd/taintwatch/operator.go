@@ -15,14 +15,14 @@ import (
 	"github.com/ratuhin1122/taintwatch/internal/state"
 )
 
-func confirmChange(in io.Reader, out io.Writer, yes, terminal bool) error {
+func confirmChange(in io.Reader, out io.Writer, question string, yes, terminal bool) error {
 	if yes {
 		return nil
 	}
 	if !terminal {
-		return errors.New("refusing non-interactive policy change; review the diff and explicitly pass --yes, or run in a terminal")
+		return errors.New("refusing non-interactive change; review it and explicitly pass --yes, or run in a terminal")
 	}
-	if _, e := fmt.Fprint(out, "Apply this USER policy change? [y/N] "); e != nil {
+	if _, e := fmt.Fprint(out, question+" [y/N] "); e != nil {
 		return e
 	}
 	answer, e := bufio.NewReader(io.LimitReader(in, 16)).ReadString('\n')
@@ -31,7 +31,7 @@ func confirmChange(in io.Reader, out io.Writer, yes, terminal bool) error {
 	}
 	answer = strings.ToLower(strings.TrimSpace(answer))
 	if answer != "y" && answer != "yes" {
-		return errors.New("cancelled; policy unchanged")
+		return errors.New("cancelled; nothing was changed")
 	}
 	return nil
 }
@@ -71,13 +71,26 @@ func runAllow(name string, args []string, in io.Reader, out, errOut io.Writer) i
 	if _, e = io.WriteString(out, audit.Redact(proposal.Diff())); e != nil {
 		return 1
 	}
-	if e = confirmChange(in, out, yes, terminalInput(in)); e != nil {
+	if e = confirmChange(in, out, "Apply this USER policy change?", yes, terminalInput(in)); e != nil {
 		fmt.Fprintln(errOut, e)
+		return 1
+	}
+	record, store, e := policyChangeAudit(name, pos)
+	if e == nil {
+		e = audit.Write(store, record) // Intent first, as for clear.
+	}
+	if e != nil {
+		fmt.Fprintln(errOut, name+": audit unavailable; policy was not changed")
 		return 1
 	}
 	backup, e := proposal.Commit()
 	if e != nil {
 		fmt.Fprintln(errOut, audit.Redact(e.Error()))
+		return 1
+	}
+	record.Decision, record.Rule = name, "policy."+name
+	if e = audit.Write(store, record); e != nil {
+		fmt.Fprintln(errOut, name+": policy changed, but completion audit failed; the durable request contains who and what")
 		return 1
 	}
 	fmt.Fprintf(out, "Updated USER policy %s.\n", strconv.Quote(proposal.Path))
@@ -87,13 +100,35 @@ func runAllow(name string, args []string, in io.Reader, out, errOut io.Writer) i
 	fmt.Fprintln(out, "Project restrictions and other matching rules still apply.")
 	return 0
 }
-func runClear(args []string, out, errOut io.Writer) int {
+
+// policyChangeAudit prepares the record for a permanent exception. It belongs to no
+// session, so it uses a reserved one that status and explain never pick by default.
+func policyChangeAudit(name string, target []string) (audit.Record, *state.Store, error) {
+	who, e := operatorIdentity()
+	if e != nil {
+		return audit.Record{}, nil, e
+	}
+	// An invalid project policy must not stop a user-layer change; Load still
+	// returns the last valid layers, which locate the audit log.
+	loaded, _ := policy.Load(policy.Options{})
+	store, e := policyStore(loaded.Config)
+	return audit.Record{Session: audit.PolicySession, Hook: "CLI", Tool: name, Decision: "requested", Rule: "policy." + name + ".requested", Who: who, Reason: name + " " + target[0] + " " + target[1], FailMode: loaded.Config.FailMode}, store, e
+}
+func operatorIdentity() (string, error) {
+	actor, e := user.Current()
+	if e != nil || actor.Uid == "" {
+		return "", errors.New("cannot determine OS identity")
+	}
+	return audit.Redact("uid:" + actor.Uid + " (" + actor.Username + ")"), nil
+}
+func runClear(args []string, in io.Reader, out, errOut io.Writer) int {
 	f := flag.NewFlagSet("clear", flag.ContinueOnError)
 	f.SetOutput(errOut)
 	id := f.String("session", "", "session ID; default most recent persisted session")
 	reason := f.String("reason", "", "required explanation for explicit clear")
+	yes := f.Bool("yes", false, "clear without the terminal confirmation")
 	f.Usage = func() {
-		fmt.Fprintln(f.Output(), "Usage: taintwatch clear [--session ID] --reason TEXT\nExplicitly clears taint and records the OS identity and reason; never automatic.")
+		fmt.Fprintln(f.Output(), "Usage: taintwatch clear [--session ID] --reason TEXT [--yes]\nExplicitly clears taint after confirmation and records the OS identity and reason; never automatic.")
 	}
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
 		f.SetOutput(out)
@@ -133,16 +168,26 @@ func runClear(args []string, out, errOut io.Writer) int {
 		fmt.Fprintln(errOut, "clear: no matching persisted session; supply --session ID after checking status")
 		return 1
 	}
-	actor, e := user.Current()
-	if e != nil || actor.Uid == "" {
-		fmt.Fprintln(errOut, "clear: cannot determine OS identity")
+	who, e := operatorIdentity()
+	if e != nil {
+		fmt.Fprintln(errOut, "clear:", e)
 		return 1
 	}
-	who := audit.Redact("uid:" + actor.Uid + " (" + actor.Username + ")")
 	why := audit.Redact(strings.TrimSpace(*reason))
 	record := audit.Record{Session: session.ID, Hook: "CLI", Tool: "clear", Decision: "requested", Rule: "session.clear.requested", Who: who, Reason: why, Tainted: session.Tainted, StateKnown: true, FailMode: loaded.Config.FailMode}
 	for _, ev := range session.TaintEvents {
 		record.TaintSources = append(record.TaintSources, string(ev.Source))
+	}
+	sources := strings.Join(record.TaintSources, ", ")
+	if sources == "" {
+		sources = "none recorded"
+	}
+	if _, e = fmt.Fprintf(out, "Session: %s\nTainted: %t (sources: %s)\nReason: %s\n", strconv.Quote(state.SanitizeSessionID(session.ID)), session.Tainted, sources, strconv.Quote(why)); e != nil {
+		return 1
+	}
+	if e = confirmChange(in, out, "Clear this session's taint?", *yes, terminalInput(in)); e != nil {
+		fmt.Fprintln(errOut, "clear:", e)
+		return 1
 	}
 	// Persist intent first. If audit is unavailable, taint is never cleared.
 	if e = audit.Write(store, record); e != nil {

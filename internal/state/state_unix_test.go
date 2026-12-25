@@ -410,3 +410,102 @@ func TestConcurrentProcesses(t *testing.T) {
 		t.Fatalf("lost process updates: events=%d err=%v", len(loaded.TaintEvents), err)
 	}
 }
+
+func TestLoadDoesNotWaitForLock(t *testing.T) {
+	s := testStore(t)
+	if _, err := s.MarkTainted("s", TaintEvent{Tool: "WebFetch", Source: SourceWeb, Reason: "untrusted"}); err != nil {
+		t.Fatal(err)
+	}
+	f, err := openRegular(filepath.Join(s.home, ".lock"), os.O_CREATE|os.O_RDWR)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err := tryLock(f); err != nil {
+		t.Fatal(err)
+	}
+	defer unlock(f)
+	if got, err := s.Load("s"); err != nil || !got.Tainted {
+		t.Fatal(got, err)
+	}
+	if got, err := s.Load("absent"); err != nil || got.Tainted {
+		t.Fatal(got, err)
+	}
+}
+
+func TestLoadDuringConcurrentReplacement(t *testing.T) {
+	s := testStore(t)
+	if _, err := s.MarkTainted("s", TaintEvent{Tool: "WebFetch", Source: SourceWeb, Reason: "untrusted"}); err != nil {
+		t.Fatal(err)
+	}
+	stop, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				_, _ = s.Touch("s")
+			}
+		}
+	}()
+	for i := 0; i < 2000; i++ {
+		if got, err := s.Load("s"); err != nil || !got.Tainted {
+			t.Error(got.Tainted, err)
+			break
+		}
+	}
+	close(stop)
+	<-done
+}
+
+func TestBusyLockMarksObservationLost(t *testing.T) {
+	s := testStore(t)
+	s.lockTimeout = 20 * time.Millisecond
+	f, err := openRegular(filepath.Join(s.home, ".lock"), os.O_CREATE|os.O_RDWR)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err := tryLock(f); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.MarkTainted("s", TaintEvent{Tool: "WebFetch", Source: SourceWeb, Reason: "untrusted"}); !errors.Is(err, ErrLockTimeout) {
+		t.Fatal(err)
+	}
+	if got, err := s.Load("s"); err != nil || !got.Degraded {
+		t.Fatal("lost observation is invisible", got, err)
+	}
+	if got, err := s.Load("other"); err != nil || got.Degraded {
+		t.Fatal(got, err)
+	}
+	if err := unlock(f); err != nil {
+		t.Fatal(err)
+	}
+	s.lockTimeout = 2 * time.Second
+	// Later observations keep the marker; only an explicit clear removes it.
+	if got, err := s.Touch("s"); err != nil || !got.Degraded {
+		t.Fatal(got, err)
+	}
+	if _, err := s.Clear("s", "reviewed", "tester"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Load("s"); err != nil || got.Degraded {
+		t.Fatal(got, err)
+	}
+	// Expired markers are removed like expired sessions.
+	if err := s.markLost("old"); err != nil {
+		t.Fatal(err)
+	}
+	past := time.Now().Add(-2 * s.retention)
+	if err := os.Chtimes(s.lostPath("old"), past, past); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Touch("s"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(s.lostPath("old")); !os.IsNotExist(err) {
+		t.Fatal("expired marker kept", err)
+	}
+}

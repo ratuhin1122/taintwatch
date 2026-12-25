@@ -228,3 +228,16 @@ func FuzzCommandWords(f *testing.F) {
 		}
 	})
 }
+
+func TestGhGlobalOptions(t *testing.T) {
+	c, err := New(DefaultPolicy())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for cmd, want := range map[string]bool{"gh --repo o/r issue view 1": true, "gh -R o/r pr view 1": true, "gh --repo=o/r issue view 1": true, "gh issue --repo o/r view 1": true, "gh --repo o/r issue close 1": false, "gh --version": false} {
+		m, err := c.Classify(Input{Tool: "Bash", CWD: "/project", Command: cmd})
+		if err != nil || m.Tainted != want {
+			t.Errorf("%s: tainted=%v err=%v", cmd, m.Tainted, err)
+		}
+	}
+}

@@ -9,6 +9,9 @@ import (
 	"github.com/ratuhin1122/taintwatch/internal/state"
 )
 
+// PolicySession groups allow/disallow records, which belong to no Claude session.
+const PolicySession = "taintwatch-policy"
+
 type Source interface {
 	ScanAudit(func([]byte) error) error
 }
@@ -37,7 +40,7 @@ func Query(source Source, session string, last int) (History, error) {
 			if err := json.Unmarshal(b, &r); err != nil {
 				return err
 			}
-			if !r.TS.Before(latest) {
+			if r.Session != PolicySession && !r.TS.Before(latest) {
 				latest = r.TS
 				session = r.Session
 			}

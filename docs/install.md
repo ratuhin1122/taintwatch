@@ -61,6 +61,13 @@ After fixing a failed download, explicitly remove only the version's
 local binary. Failed cache validation requires inspecting/removing the cached
 binary and `verified` marker as well.
 
+A relative `TAINTWATCH_HOME` or `XDG_STATE_HOME` is ignored by the launcher's cache
+lookup, because it would resolve inside the current repository.
+
+Hook commands run the selected binary as a child process. Exit 0 and 2 pass
+through; any other result, such as a corrupt binary or a crash, gets the same
+fallback as a missing binary.
+
 Bootstrap errors go to stderr (Claude's hook diagnostics), with no payload or
 secret logging. Normal binary execution loads merged policy. If the binary is
 missing, the shell cannot safely parse/merge YAML: set `TAINTWATCH_FAIL_MODE`

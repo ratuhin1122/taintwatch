@@ -27,8 +27,7 @@ proxy.golang.org, and sum.golang.org. Redirects, DNS results, SSH aliases and Gi
 remote configuration are not resolved. These host exceptions are not a promise
 that sending secrets to an allowed host is safe.
 
-The parser uses mvdan.cc/sh/v3/syntax v3.8.0 (Go 1.21 minimum, compatible with the
-project's Go 1.26 supported minimum): [module declaration](https://github.com/mvdan/sh/blob/v3.8.0/go.mod).
+The parser uses mvdan.cc/sh/v3/syntax v3.14.1: [module declaration](https://github.com/mvdan/sh/blob/v3.14.1/go.mod).
 It visits Bash syntax without executing anything, retaining commands, pipelines,
 lists, redirections, heredocs, substitutions and subshells. Literal quoting and
 common wrappers are recognized. Literal shell `-c` scripts and eval are inspected
@@ -42,7 +41,7 @@ list. It follows decoder stdout through connected pipelines, command/process
 substitutions, here-strings, executable heredoc input, and simple variable
 assignments into eval, source, shell `-c`, or interpreter script input. Supported
 decoders include base64 `-d`/`--decode`/`-D`, xxd `-r` (including `-r -p`), and
-openssl `enc -d`. Interpreter sinks include sh/bash/zsh/dash/ksh, Python versions,
+openssl `enc -d`, `base64 -d` and cipher names such as `aes-256-cbc -d`. Interpreter sinks include sh/bash/zsh/dash/ksh, Python versions,
 node/nodejs, perl and ruby. Static quoting and common wrappers are resolved.
 
 Literal Python `-c` and Node `-e`/`--eval` arguments receive a bounded expression
@@ -75,7 +74,8 @@ can prevent durable audit records; diagnostics are the fallback. A worker deadli
 uses a 1.8-second context budget (1.35 seconds for evaluation, the remainder for
 output); the process watchdog is two seconds. A broken output pipe cannot
 reliably transmit an ask: closed pre-hooks use the documented blocking exit 2
-as a last resort, while open pre-hooks and all post-hooks exit 0. Until policy
+as a last resort, while open pre-hooks and all post-hooks exit 0. A closed pipe is reported as a write
+error instead of ending the hook with SIGPIPE. Until policy
 loading establishes a mode, timeout handling is conservative (closed), unless
 an explicit `--fail-mode open` was supplied. Evaluation deadline expiry now asks
 even in open mode. Dated performance results are in [HARDENING.md](HARDENING.md);

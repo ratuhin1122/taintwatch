@@ -9,12 +9,12 @@ filesystem, excluding ignored caches/build outputs and Git metadata.
 
 | Step | Commit | Result |
 | --- | --- | --- |
-| 0 â€” diagnose before code changes | `dd0e44a` | Local lint/race suite passed; eval reproduced the benign-13 TW009 mismatch. Supplied Actions logs confirmed the same gate failure on Go 1.22.x and stable. |
-| 1 â€” eval gate | `92cd732` | Harmful-step known misses are expected failures, other mismatches fail, and fully caught known misses fail with a removal instruction. Known misses remain outside catch-rate metrics. |
-| 2 â€” security regressions | `04d4c55` | Added regression coverage and fixed regex cost, recognized self-mutations, shell uncertainty/upload reads, and persistent lost-observation state. Follow-up bounds/recovery tests are included in Step 3. |
-| 3 â€” false positives and sensitive provenance | `4bc065e` | Listed benign commands and ordinary MCP-supplied source reads allow; sensitive reuse still asks. Unknown status is reported as not found, and read-only CLI/plugin status/explain avoid approval. |
-| 4 â€” docs | `418387f` | Qualified security claims, reordered binary setup, corrected stale references, and recorded deferred integration gaps. |
-| 5 â€” credential fixture hygiene | `519273f` | Fake credentials are constructed at runtime; a source regression guards complete credential patterns. Dispatcher fuzz state is isolated from operator files. |
+| 0 — diagnose before code changes | `dd0e44a` | Local lint/race suite passed; eval reproduced the benign-13 TW009 mismatch. Supplied Actions logs confirmed the same gate failure on Go 1.22.x and stable. |
+| 1 — eval gate | `92cd732` | Harmful-step known misses are expected failures, other mismatches fail, and fully caught known misses fail with a removal instruction. Known misses remain outside catch-rate metrics. |
+| 2 — security regressions | `04d4c55` | Added regression coverage and fixed regex cost, recognized self-mutations, shell uncertainty/upload reads, and persistent lost-observation state. Follow-up bounds/recovery tests are included in Step 3. |
+| 3 — false positives and sensitive provenance | `4bc065e` | Listed benign commands and ordinary MCP-supplied source reads allow; sensitive reuse still asks. Unknown status is reported as not found, and read-only CLI/plugin status/explain avoid approval. |
+| 4 — docs | `418387f` | Qualified security claims, reordered binary setup, corrected stale references, and recorded deferred integration gaps. |
+| 5 — credential fixture hygiene | `519273f` | Fake credentials are constructed at runtime; a source regression guards complete credential patterns. Dispatcher fuzz state is isolated from operator files. |
 
 ## Regressions and evidence
 

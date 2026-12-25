@@ -1,0 +1,5 @@
+Session: s
+Tainted: yes
+Source: web (WebFetch)
+Asks in retained history: 2
+Policy files: none; built-in defaults are in effect.

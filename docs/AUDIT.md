@@ -46,6 +46,13 @@ do not imply an allow/ask decision or a session taint snapshot. They never chang
 session files or approval counts. Prompt contents are omitted. See
 [PROMPT-TELEMETRY.md](PROMPT-TELEMETRY.md).
 
+`allow` and `disallow` belong to no Claude session. They write
+`policy.allow.requested` (or `policy.disallow.requested`) before the policy changes
+and `policy.allow` (or `policy.disallow`) afterwards, with the OS identity and the
+exception, under the reserved session `taintwatch-policy`. If the first record
+cannot be written, the policy is not changed. `explain` and `status` never pick that
+session by default; use `taintwatch explain --session taintwatch-policy`.
+
 ```sh
 taintwatch explain
 taintwatch explain --session ID --last 20
@@ -68,8 +75,8 @@ older records and changed matching criteria remain unreplayable. See
 [REPLAY.md](REPLAY.md) for the command, format and limits.
 
 Status uses current persisted state for that session. Missing state is unknown
-when selecting from audit history. An explicitly requested missing session follows
-the state API's clean-session semantics. Without audit history, status falls back
+when selecting from audit history. An explicitly requested missing session prints
+`session not found`. Without audit history, status falls back
 to the most recently updated saved session. Expiry and rotation can remove one
 side of this information. Status reports the files loaded for the current cwd.
 Inspection never refreshes session expiry. Audit reads capture open

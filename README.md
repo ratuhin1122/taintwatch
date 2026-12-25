@@ -33,7 +33,7 @@ Bash: go test ./...                           ALLOW
 explain                                      rule IDs, reasons, taint sources
 ```
 
-**Development status:** no published release as of 2026-10-22. Live Claude Code payload confirmation remains pending. The synthetic evaluation currently exposes one benign ask and exits nonzero; see [Evaluation](#evaluation). Treat this as an experimental additional layer, with native permissions and sandboxing still enabled.
+**Development status:** no published release as of 2026-10-22. Live Claude Code payload confirmation remains pending. The synthetic evaluation passes (34/34 eligible attacks guarded, 0 benign asks, one declared known miss), but it is small and maintainer-written; see [Evaluation](#evaluation) and [Limitations](#limitations). Treat this as an experimental additional layer, with native permissions and sandboxing still enabled.
 
 ## Table of contents
 
@@ -41,7 +41,7 @@ explain                                      rule IDs, reasons, taint sources
 - [How it works](#how-it-works)
 - [Install](#install)
 - [What it protects](#what-it-protects)
-- [What it does not protect](#what-it-does-not-protect)
+- [Limitations](#limitations)
 - [Configuration](#configuration)
 - [Commands](#commands)
 - [Evaluation](#evaluation)
@@ -149,11 +149,39 @@ Defaults below apply after session taint unless explicitly marked always. An ask
 | Reuse of an extracted untrusted value or supported encoding in a sensitive action | Ask; an allowed hostname alone is excluded | TW009 |
 | Ordinary development actions without a matched rule | Allow, subject to native permissions | — |
 
-## What it does not protect
+## Limitations
 
-**This is not a sandbox, a universal prompt-injection detector, or unconditional .env protection.** A clean session can read .env under the default policy. Session-level taint is coarse; shell analysis is best-effort, and transformed or split values can evade matching. Allowlisted-host exfiltration, user-approved harmful actions, bypassed hooks, and changes in Claude Code behavior remain gaps.
+**This is not a sandbox, a universal prompt-injection detector, or unconditional .env protection.** Know these gaps before relying on it; [LIMITATIONS.md](docs/LIMITATIONS.md) has the full list.
 
-Read [LIMITATIONS.md](docs/LIMITATIONS.md) before relying on the tool. No verified approval signal is used to remember Claude Code permission approvals, so repeated risky actions can ask again.
+**What it can miss**
+
+- **Clean sessions.** Most rules start only after untrusted content is seen. A clean session can read `.env` without an ask.
+- **Shell tricks.** Shell analysis is best-effort. Aliases, sourced files, scripts, other languages, paths built at run time and renamed programs can hide an action. `echo .env | xargs cat` is understood; file names produced by `find` or another program are not.
+- **Allowed hosts.** Data can still leave through an allowlisted host such as github.com. Redirects, DNS, SSH aliases and git remotes are not resolved.
+- **MCP tools.** MCP results taint the session, but MCP *actions* are not checked: a filesystem MCP server can read `.env` without an ask.
+- **Rewritten values.** Reuse of untrusted values is matched exactly or in a few encodings. Paraphrased, split or nested-encoded values are missed.
+- **Content detectors only report.** Hidden-text and encoded-text findings go to the audit log. They never block or ask.
+- **Tools outside the hooks.** Taintwatch sees only the tool calls Claude Code sends to its hooks. Disabled or miswired hooks protect nothing.
+
+**What it can cost you**
+
+- **Extra asks.** Taint covers the whole session, so unrelated work can ask too. In a tainted session, commands it cannot resolve (for example unquoted wildcards or variables) ask as well.
+- **Repeated asks.** Approvals are not remembered, because Claude Code gives hooks no verified approval signal.
+- **It depends on you.** An ask is not containment. Approving a harmful action runs it.
+- **Latency.** Every hook adds a process start. In one Linux container, medians were about 40–60 ms before a tool call and 125–160 ms after a 32 KiB web result. The slowest calls took up to about 0.3 s. The 50 ms target is not always met.
+
+**When something goes wrong**
+
+- **Fails open by default.** Most internal errors let the action through. Set `fail_mode: closed` to ask instead.
+- **Many parallel hooks.** Under heavy load (seen from about 32 at once) a decision still reaches Claude Code, but its audit record can be lost, and a source can be saved only as "observation lost", which makes later sensitive actions ask until you run `clear`.
+- **Old state expires.** Sessions idle for seven days are deleted, including their taint. Audit logs rotate and are not tamper-proof; secret redaction is best-effort.
+
+**What is not proven yet**
+
+- Real Claude Code hook delivery has not been captured; tests use documented payload formats.
+- The evaluation is synthetic, not an independent benchmark.
+- Nothing has been released, so the download and signature path is untested against a real release.
+- Linux and macOS only. Windows needs WSL. macOS builds are compiled, but the [end-to-end run](e2e/REPORT.md) covers Linux amd64 only.
 
 ## Configuration
 
@@ -186,12 +214,12 @@ CLI commands below assume the binary is on PATH. Approval and clear commands cha
 | `taintwatch explain --last 10` | Recent decisions, rule IDs, causes and next steps |
 | `taintwatch doctor` | Local PASS/WARN/FAIL checks and fix hints |
 | `taintwatch allow domain example.com` | Preview a user-layer exception and ask y/N; also supports `allow path` and `disallow` |
-| `taintwatch clear --reason "Reviewed untrusted content"` | Explicitly clear the latest session and audit who/why; accepts `--session` |
+| `taintwatch clear --reason "Reviewed untrusted content"` | Show the session, ask y/N, then clear it and audit who/why; accepts `--session` |
 | `taintwatch policy check` / `taintwatch policy show` | Validate layers / show merged policy with origins |
 | `taintwatch replay --log testdata/replay/audit.jsonl --policy testdata/replay/candidate.yaml` | Preview supported changes using the checked-in redacted sample log and candidate policy |
 | `taintwatch eval validate` / `taintwatch eval run --markdown` | Validate and evaluate the source checkout's corpus |
 
-Plugin shortcuts are `/taintwatch:status`, `/taintwatch:explain`, `/taintwatch:doctor`, and `/taintwatch:allow`. Permanent exceptions require confirmation; command-line automation must pass `--yes` explicitly. Replay only re-ranks compatible complete recorded snapshots for supported action/enabled overrides; it cannot reconstruct omitted raw inputs or simulate arbitrary matcher/source changes. See [replay limitations](docs/REPLAY.md).
+Plugin shortcuts are `/taintwatch:status`, `/taintwatch:explain`, `/taintwatch:doctor`, and `/taintwatch:allow`. Permanent exceptions require confirmation; command-line automation of `allow`, `disallow` and `clear` must pass `--yes` explicitly, and each change is recorded in the audit log. Replay only re-ranks compatible complete recorded snapshots for supported action/enabled overrides; it cannot reconstruct omitted raw inputs or simulate arbitrary matcher/source changes. See [replay limitations](docs/REPLAY.md).
 
 ## Evaluation
 

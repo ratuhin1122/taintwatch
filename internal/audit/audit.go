@@ -64,7 +64,7 @@ var secretPatterns = []struct {
 	pattern *regexp.Regexp
 }{
 	{"private-key", regexp.MustCompile(`(?s)-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----.*?(?:-----END (?:[A-Z0-9]+ )*PRIVATE KEY-----|$)`)},
-	{"bearer", regexp.MustCompile(`(?i)\bbearer\s+[^\s,;"']+`)},
+	{"bearer", regexp.MustCompile(`(?i)bearer\s+[^\s,;"']+`)},
 	{"aws", regexp.MustCompile(`(?:AKIA|ASIA)[A-Z0-9]{16}`)},
 	{"github", regexp.MustCompile(`(?:gh[pousr]_[a-zA-Z0-9_]{8,}|github_pat_[a-zA-Z0-9_]{8,})`)},
 	{"api-key", regexp.MustCompile(`sk-[a-zA-Z0-9_-]{8,}`)},

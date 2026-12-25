@@ -1,0 +1,6 @@
+PASS binary: version e2e
+FAIL hooks: plugin hook configuration is missing or unexpected; reinstall the plugin
+WARN Claude Code: version unavailable; install Claude Code and verify /hooks
+FAIL state: expected a real directory with mode 0700; inspect ownership and chmod 700 the state directory
+FAIL policy: invalid effective policy; run taintwatch policy check
+PASS dry-run: WebFetch taints; Read .env requires confirmation (in memory)

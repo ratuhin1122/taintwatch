@@ -4,3 +4,8 @@ testdata/explain/** text eol=lf
 scripts/*.sh text eol=lf
 bin/taintwatch-launcher text eol=lf
 testdata/doctor/** text eol=lf
+# Built and run inside Linux containers from Windows checkouts too.
+Makefile text eol=lf
+*.go text eol=lf
+e2e/** text eol=lf
+testdata/replay/** text eol=lf

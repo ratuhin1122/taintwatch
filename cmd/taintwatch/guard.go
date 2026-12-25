@@ -72,10 +72,9 @@ func guardedHook(args []string, in io.Reader, out, errOut io.Writer, timeout tim
 	}
 	failure := func(stage string) postOutcome {
 		if post {
-			if store, err := state.New(state.Options{Retention: 100 * 365 * 24 * time.Hour}); err == nil {
-				_, _ = store.MarkDegraded("", "post observation lost: "+stage)
-			}
-			return postFailure(mode(), stage)
+			o := postFailure(mode(), stage)
+			o.lost = true
+			return o
 		}
 		if stage == "deadline" {
 			return preFailure("closed", stage)
@@ -98,6 +97,19 @@ func guardedHook(args []string, in io.Reader, out, errOut io.Writer, timeout tim
 		result = failure("deadline")
 	}
 	result.closed = closed.Load()
+	// Save the lost observation next to the output, not before it: a slow disk must
+	// not use up the time left for the warning. main's watchdog bounds the wait.
+	persisted := make(chan struct{})
+	go func() {
+		defer close(persisted)
+		if !result.lost {
+			return
+		}
+		if store, err := state.New(state.Options{Retention: 100 * 365 * 24 * time.Hour}); err == nil {
+			_, _ = store.MarkDegraded("", "post observation lost: "+result.failure)
+		}
+	}()
+	defer func() { <-persisted }()
 	written := make(chan int, 1)
 	go func() {
 		defer func() {

@@ -124,6 +124,9 @@ func (c *Classifier) reader(words []string) bool {
 	if len(words) == 0 {
 		return false
 	}
+	return c.matchesReader(words) || path.Base(words[0]) == "gh" && c.matchesReader(ghSubcommand(words))
+}
+func (c *Classifier) matchesReader(words []string) bool {
 	for _, prefix := range c.readers {
 		if len(words) < len(prefix) {
 			continue
@@ -137,6 +140,20 @@ func (c *Classifier) reader(words []string) bool {
 		}
 	}
 	return false
+}
+
+// ghSubcommand drops options, which gh accepts before and between its subcommand
+// words, so "gh --repo o/r issue view 1" matches the "gh issue view" reader.
+func ghSubcommand(words []string) []string {
+	out := []string{words[0]}
+	for i := 1; i < len(words); i++ {
+		if words[i] == "-R" || words[i] == "--repo" || words[i] == "--hostname" {
+			i++
+		} else if !strings.HasPrefix(words[i], "-") {
+			out = append(out, words[i])
+		}
+	}
+	return out
 }
 
 func assignment(word string) bool {

@@ -24,4 +24,4 @@ Keep changes focused. PRs should explain user-visible behavior, validation and l
 
 Use working relative links and copy-pasteable examples. Record which commands ran, on what platform, and what remains unverified. A live authenticated Claude Code test is distinct from synthetic replay or manifest validation.
 
-Before publication, configure the private security/moderation contacts, verify live payloads, resolve or explicitly communicate the failing eval gate, publish matching release assets/checksums, replace the demo placeholder with an original recording, and update release status. See [README verification](docs/README-VERIFICATION.md).
+Before publication, configure the private security/moderation contacts, verify live payloads, keep the eval gate passing and communicate its declared known miss, publish matching release assets/checksums, replace the demo placeholder with an original recording, and update release status. See [README verification](docs/README-VERIFICATION.md).

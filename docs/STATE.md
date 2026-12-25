@@ -53,7 +53,7 @@ Each operation takes a session ID and returns a Session plus an error:
 Reasons must be 1..512 bytes. Approvals and clears require `who`; these strings
 are attribution supplied by the caller, not proof of authorization. Agent-driven
 clears require confirmation through TW006 in the pre-hook layer. The explicit
-`clear [--session ID] --reason TEXT` CLI records the OS identity and redacted
+`clear [--session ID] --reason TEXT [--yes]` CLI asks for confirmation, records the OS identity and redacted
 reason in both state and audit; it first persists an intent record, then clears,
 then records completion. Audit failure before intent prevents clearing. If state
 or completion audit fails, the CLI reports failure and the intent remains; these
@@ -62,12 +62,19 @@ and oversized updates fail instead of producing unreadable state.
 
 ## Locking, durability, and cleanup
 
-One persistent `home/.lock` coordinates **all** cooperating readers, writers,
-and cleanup with exclusive `syscall.Flock`. It is never removed during cleanup:
+One persistent `home/.lock` coordinates all cooperating writers, audit access and
+cleanup with exclusive `syscall.Flock`. It is never removed during cleanup:
 unlinking a lock file could leave different processes locking different inodes.
-Nonblocking attempts poll for at most `Options.LockTimeout` (default 250 ms),
+Nonblocking attempts poll for at most `Options.LockTimeout` (default 500 ms),
 then return `ErrLockTimeout`. Storage syscalls themselves depend on filesystem
 responsiveness; the hook entry point must also impose an overall process deadline.
+
+`Load` does not wait for the lock: session files are only replaced by rename, so it
+reads a complete old or new snapshot. It falls back to a locked read only when the
+unlocked one fails. When a taint or degraded update cannot get the lock in time, the
+store creates an empty `sessions/<sanitized-id>.lost` file without the lock. While it
+exists, the session loads as degraded. `Clear` removes it, and it expires like a
+session file.
 
 A write holds that lock across load, modification, lazy cleanup, and publication.
 Publication uses a 0600 temporary file in `sessions/`, syncs and closes it, renames

@@ -193,11 +193,11 @@ func paths(in Input, write bool) []string {
 		cwd := in.CWD
 		originals := append([]string{}, ps...)
 		for _, c := range in.Shell.Commands {
-			if c.Name == "cd" && len(c.Args) == 1 && !c.Dynamic {
-				if filepath.IsAbs(c.Args[0]) {
-					cwd = c.Args[0]
+			if dir, ok := changedDir(c); ok {
+				if filepath.IsAbs(dir) {
+					cwd = dir
 				} else {
-					cwd = filepath.Join(cwd, c.Args[0])
+					cwd = filepath.Join(cwd, dir)
 				}
 				// Retain both possibilities for conditional/subshell cd. This
 				// is conservative static analysis, not shell execution.
@@ -211,13 +211,31 @@ func paths(in Input, write bool) []string {
 	}
 	return ps
 }
-func variants(in Input, p string) []string {
-	p = strings.ReplaceAll(p, "\\", "/")
-	if strings.HasPrefix(p, "~/") {
+
+// changedDir returns the target of cd or pushd when static analysis knows it.
+func changedDir(c shellparse.Command) (string, bool) {
+	if c.Name != "cd" && c.Name != "pushd" {
+		return "", false
+	}
+	args := c.Args
+	for len(args) > 0 && strings.HasPrefix(args[0], "-") && args[0] != "-" {
+		args = args[1:] // -P, -L, -n and the -- separator
+	}
+	if len(args) != 1 || args[0] == "-" || strings.Contains(args[0], shellparse.Unresolved) {
+		return "", false
+	}
+	return expandHome(args[0]), true
+}
+func expandHome(p string) string {
+	if p == "~" || strings.HasPrefix(p, "~/") {
 		if h, e := os.UserHomeDir(); e == nil {
-			p = h + p[1:]
+			return h + p[1:]
 		}
 	}
+	return p
+}
+func variants(in Input, p string) []string {
+	p = expandHome(strings.ReplaceAll(p, "\\", "/"))
 	raw := p
 	if !filepath.IsAbs(raw) && in.CWD != "" {
 		raw = in.CWD + string(os.PathSeparator) + raw
@@ -333,7 +351,7 @@ func self(in Input) []string {
 	}
 	for _, c := range in.Shell.Commands {
 		// Argument signatures survive copying or renaming the executable.
-		if len(c.Args) >= 3 && contains(c.Args[0], "allow", "disallow") && contains(c.Args[1], "domain", "path") || len(c.Args) >= 2 && c.Args[0] == "clear" && strings.HasPrefix(c.Args[1], "--reason") {
+		if mutatingSignature(c) {
 			return []string{"mutating taintwatch argument signature"}
 		}
 		if c.Name == "sh" || c.Name == "bash" || c.Name == "dash" || c.Name == "zsh" {
@@ -353,6 +371,33 @@ func self(in Input) []string {
 		}
 	}
 	return nil
+}
+
+func mutatingSignature(c shellparse.Command) bool {
+	if len(c.Args) == 0 {
+		return false
+	}
+	switch c.Args[0] {
+	case "allow", "disallow":
+		// --yes is accepted in any position.
+		var words []string
+		for _, a := range c.Args[1:] {
+			if !strings.HasPrefix(a, "-") {
+				words = append(words, a)
+			}
+		}
+		return len(words) >= 2 && contains(words[0], "domain", "path")
+	case "clear":
+		for _, a := range c.Args[1:] {
+			if strings.HasPrefix(a, "--reason") || strings.HasPrefix(a, "-reason") {
+				return true
+			}
+		}
+	case "uninstall":
+		// Uninstall takes no operands, unlike a package manager held in a variable.
+		return len(c.Args) == 1 && strings.Contains(c.Name, shellparse.Unresolved)
+	}
+	return false
 }
 func publish(in Input) []string {
 	for _, c := range in.Shell.Commands {
@@ -396,9 +441,16 @@ func destructive(in Input) []string {
 		case "rm":
 			recursive, force := false, false
 			for _, v := range c.Args {
-				if strings.HasPrefix(v, "-") {
-					recursive = recursive || strings.Contains(v, "r") || v == "--recursive"
-					force = force || strings.Contains(v, "f") || v == "--force"
+				if v == "--" {
+					break
+				}
+				if strings.HasPrefix(v, "--") {
+					// GNU rm accepts unambiguous long-option prefixes.
+					recursive = recursive || len(v) > 2 && strings.HasPrefix("--recursive", v)
+					force = force || len(v) > 2 && strings.HasPrefix("--force", v)
+				} else if strings.HasPrefix(v, "-") {
+					recursive = recursive || strings.ContainsAny(v, "rR")
+					force = force || strings.Contains(v, "f")
 				}
 			}
 			bad = recursive && force

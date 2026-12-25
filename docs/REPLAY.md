@@ -9,7 +9,7 @@ original files, or change session state. The candidate is strictly validated and
 applied over built-in defaults only; ambient user/project policies and environment
 overrides are not loaded. Include all relevant custom settings in the candidate.
 Use the policy schema's `replace:` / `append:` list syntax. `policy show` is a
-valid importable YAML with origins in comments. Save it as a candidate and run `policy check` before replaying. Matcher semantics now use snapshot version 3; older snapshots are unreplayable rather than inferred as current matches. Degraded or incomplete evaluation snapshots are not replayable.
+valid importable YAML with origins in comments. Save it as a candidate and run `policy check` before replaying. Matcher semantics now use snapshot version 4; older snapshots are unreplayable rather than inferred as current matches. Degraded or incomplete evaluation snapshots are not replayable.
 
 The report groups changes by the new winning rule; changes to allow are grouped
 under the previous rule. Each row includes the log line, session, timestamp,
@@ -26,7 +26,7 @@ necessarily allow the action: another matching rule may still ask or deny.
 New successful PreToolUse audit records include an optional compact snapshot:
 
 ```json
-{"replay":{"version":2,"match_policy_sha256":"<64 hex characters>","matches":["TW001","TW002","TW009"]}}
+{"replay":{"version":4,"match_policy_sha256":"<64 hex characters>","matches":["TW001","TW002","TW009"]}}
 ```
 
 The vector contains every matched rule, including disabled rules, using the
@@ -35,7 +35,9 @@ matches are not. The digest identifies matching configuration and matcher schema
 Only rule IDs and a digest are added; commands, URLs, paths, tool bodies and full
 file contents are not added to the log.
 
-Version 2 adds TW009 value provenance. Version 1 snapshots are unreplayable under
+Version 4 changes shell matching (uploads, `exec`, `xargs`, `cd` targets, `rm`
+flags), so version 3 snapshots are unreplayable. Version 2 added TW009 value
+provenance. Version 1 snapshots are unreplayable under
 this matcher because they cannot establish whether that additional rule matched.
 
 Replay freezes those historical matches and recorded taint, then applies candidate

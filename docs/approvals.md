@@ -24,6 +24,7 @@ Noninteractive changes require the explicit `--yes` flag; it still prints the
 diff and does not bypass TW006 in Claude Code. Review the exact proposal first.
 Unchanged requests do not write or ask for confirmation. Interrupted edits may
 leave a `policy.yaml.lock` directory; inspect it before manually removing it.
+Each change is audited before and after it is made; see [AUDIT.md](AUDIT.md).
 
 Domain exceptions are exact normalized lowercase hosts, without URL schemes,
 ports, wildcards, or implicit subdomains. They update `egress.allow_domains`.
@@ -49,6 +50,10 @@ than overwriting a concurrent edit. External editors do not honor the lock.
 ```sh
 taintwatch clear --session SESSION_ID --reason "Reviewed the untrusted content"
 ```
+
+Clear shows the session, its taint sources and the reason, then asks `[y/N]` on a
+real terminal and defaults to refusal. Noninteractive use requires `--yes`, which
+does not bypass TW006 in Claude Code.
 
 Without `--session`, clear selects the most recently updated persisted session.
 The mandatory reason records explicit clearing. Successful tool responses do not
@@ -91,6 +96,7 @@ command explicitly before enabling hooks when a local binary is unavailable.
 | Error | Open | Closed |
 | --- | --- | --- |
 | Bad stdin, bad policy, unavailable state, argument errors, recovered panic | Pre abstains with `{}`; post emits no error context | Pre asks; post supplies advisory confirmation context |
+| State lock busy | Pre still decides, because loading needs no lock; its audit record can be lost. Post marks the session degraded | Same, plus advisory post context |
 | Pre-hook evaluation deadline | Ask, including open mode | Ask |
 | Lost post observation | Persist degraded state if possible; later sensitive actions ask | Same, plus advisory context |
 | Shell syntax/size failure in a clean session | Pre abstains; post reports diagnostic | Pre asks; post supplies advisory context |

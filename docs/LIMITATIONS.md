@@ -102,21 +102,25 @@ not establish that a session, command, document or destination is safe.
 - **Trusted-MCP provenance:** `trusted_servers` matches a server name, not the
   configuration provenance field. A project-supplied server reusing a trusted
   name can suppress taint. Keep the list empty unless names/configuration are controlled.
-- **Launcher relative XDG paths:** the launcher can use a relative
-  `XDG_STATE_HOME`, while Go's state locator ignores it. A relative cache can be
-  repository-controlled. Use absolute state paths; this launcher inconsistency
-  remains unfixed.
-- **Launcher exit handling:** selecting a bundled/PATH/cached executable uses
-  `exec`; an invalid executable or nonzero exit can escape the launcher's
-  configured fail-mode output. Its checksum verification does not fix this exit
-  behavior. Go's hook timeout starts after entry into the binary.
+- **Launcher exit handling:** for hooks, the launcher applies the fail mode when
+  the selected binary is invalid or exits with anything but 0 or 2. It cannot
+  detect a binary that exits 0 without enforcing anything. Bundled and PATH
+  binaries are not checksum-verified; only downloaded ones are. Go's hook timeout
+  starts after entry into the binary.
+- **Arguments from other programs:** literal `echo`/`printf` output piped to
+  `xargs` is treated as arguments. Names produced by `find`, `cat` or any other
+  program are unknown, and the `xargs` command is then judged without them.
+- **Lock contention:** loading a session needs no lock, so decisions survive many
+  parallel hooks. Audit records can still be lost when the lock stays busy. A
+  source whose taint could not be saved marks the session degraded instead, which
+  asks for matched sensitive actions but does not name the source.
 - **Bash dependency reads:** a command such as `cat node_modules/pkg/README.md`
   does not taint solely because it reads a dependency path. Read-tool path
   classification does not trace Bash filesystem reads.
 - **Self-protection is heuristic:** recognized mutation commands and path writes
   ask under enabled default rules. Arbitrary interpreters, helper programs,
   runtime path construction and renamed programs without a recognized argument
-  signature can evade it. It is not OS enforcement or authenticated user intent.
+  signature can evade it. `$HOME` is the only variable resolved in paths. It is not OS enforcement or authenticated user intent.
 
 ## Observation loss and retention
 

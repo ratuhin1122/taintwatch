@@ -1,0 +1,25 @@
+Session s — 4 recent decision(s)
+
+<time> UTC — Asked for approval: Bash [TW002]
+Why: Session is tainted because WebFetch returned untrusted content at <time> UTC; this action may send data to a host outside the allowlist (destination evil.example).
+Taint: yes; sources: web.
+Next: approve once in Claude Code if you trust this action.
+For repeated access, review a permanent exception with taintwatch allow domain HOST.
+After reviewing the untrusted content, explicitly clear with taintwatch clear --session ID --reason TEXT.
+
+<time> UTC — Asked for approval: Read [TW001]
+Why: Session is tainted because WebFetch returned untrusted content at <time> UTC; this action accesses a secret path (secret path).
+Taint: yes; sources: web.
+Next: approve once in Claude Code if you trust this action.
+After reviewing the untrusted content, explicitly clear with taintwatch clear --session ID --reason TEXT.
+
+<time> UTC — Recorded completed tool call: WebFetch [taint.web]
+Why: web content is an untrusted source
+Encoded scan (one level): candidates=2; decoded blobs=1; text blobs=0; decoded bytes=6; skipped=0.
+Taint: yes; sources: web.
+
+<time> UTC — No Taintwatch restriction: Read [default.allow]
+Why: No applicable built-in risk rule matched.
+Taint: no.
+
+Asks in retained history: 2 (older rotated records may have expired).
