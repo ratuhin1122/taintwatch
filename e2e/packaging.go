@@ -506,7 +506,19 @@ func docTests() {
 		})
 	}
 	docSays("S18.21", "README does not claim eval exits nonzero (it exits 0, S15.02)", "README.md", "exits nonzero")
-	docSays("S18.22", "RULES.md names the parser version in go.mod (v3.14.1)", "docs/RULES.md", "v3.8.0")
+	add("S18.22", "RULES.md names the parser version in go.mod", "docs consistency", func(t *T) {
+		mod, err := os.ReadFile(repo + "/go.mod")
+		t.must(err)
+		doc, err := os.ReadFile(repo + "/docs/RULES.md")
+		t.must(err)
+		want := regexp.MustCompile(`mvdan\.cc/sh/v3 (v\S+)`).FindSubmatch(mod)
+		named := regexp.MustCompile(`v3\.\d+\.\d+`).FindAllString(string(doc), -1)
+		if t.check(want != nil && len(named) > 0, "parser version not found in go.mod or RULES.md") {
+			for _, v := range named {
+				t.check(v == string(want[1]), "RULES.md says %s, go.mod has %s", v, want[1])
+			}
+		}
+	})
 	docSays("S18.23", "STABILIZATION.md is free of mojibake", "docs/STABILIZATION.md", "\u00e2\u20ac")
 	docSays("S18.24", "VALUEMATCH.md is free of mojibake", "docs/VALUEMATCH.md", "\u00e2\u20ac")
 }
