@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Advisory govulncheck/gosec CI reports and pinned action commits.
 - `make e2e`: end-to-end tests against the compiled binary; see `e2e/REPORT.md`.
 - `allow` and `disallow` write audit records.
+- Demo GIF rendered from recorded binary output (`scripts/demo-capture.py`, `scripts/demo-render.py`).
 
 ### Changed
 
