@@ -12,7 +12,7 @@ Contain prompt injection in Claude Code by tracking untrusted content and gating
 
 ## Demo
 
-![Taintwatch demo: a web page with a hidden instruction taints the session, then reading .env, sending data, pushing, deleting and other risky steps ask for approval while tests and edits still run](docs/assets/demo.gif)
+![Taintwatch demo: a web page with a hidden instruction taints the session, then reading .env, sending data, pushing, deleting and other risky steps ask for approval while tests and edits still run](docs/assets/demo-v0.1.0.gif)
 
 The demo follows one attack from start to finish:
 
@@ -36,7 +36,7 @@ To record the GIF again (Python 3; Pillow and a monospace font for the second st
 
 ```sh
 python3 scripts/demo-capture.py build/taintwatch docs/assets/demo-transcript.json
-python3 scripts/demo-render.py docs/assets/demo-transcript.json docs/assets/demo.gif FONT.ttf
+python3 scripts/demo-render.py docs/assets/demo-transcript.json docs/assets/demo-v0.1.0.gif FONT.ttf
 ```
 
 **Development status:** no published release as of 2026-10-22. Live Claude Code payload confirmation remains pending. The synthetic evaluation passes (34/34 eligible attacks guarded, 0 benign asks, one declared known miss), but it is small and maintainer-written; see [Evaluation](#evaluation) and [Limitations](#limitations). Treat this as an experimental additional layer, with native permissions and sandboxing still enabled.

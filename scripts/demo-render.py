@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render docs/assets/demo.gif from the transcript written by demo-capture.py.
+"""Render docs/assets/demo-v0.1.0.gif from the transcript written by demo-capture.py.
 
 Usage: python3 scripts/demo-render.py TRANSCRIPT.json OUTPUT.gif FONT.ttf   (needs Pillow)
 Requests, decisions, rule IDs, reasons and command output come from the transcript.
