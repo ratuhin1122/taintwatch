@@ -114,7 +114,7 @@ func (c *Classifier) reader(words []string) bool {
 	i := 0
 	for i < len(words) {
 		word := words[i]
-		if assignment(word) || word == "env" || word == "command" || word == "sudo" || word == "!" || word == "if" || word == "then" || word == "do" {
+		if assignment(word) || word == "env" || word == "command" || word == "sudo" || word == "doas" || word == "pkexec" || word == "!" || word == "if" || word == "then" || word == "do" {
 			i++
 			continue
 		}

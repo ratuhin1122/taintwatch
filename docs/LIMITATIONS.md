@@ -113,6 +113,12 @@ not establish that a session, command, document or destination is safe.
   or environment variables, and managers other than npm, pnpm, yarn, bun, pip,
   uv, pipx, poetry, pdm, go and cargo are not covered. Of the dependency files,
   only `package.json` is a protected write (TW005).
+- **Privilege escalation:** TW012 recognizes a fixed list of commands and files.
+  It misses the same step inside a script or another program (`find -exec`,
+  Python), password changes (`passwd`, `chpasswd`), systemd units, Compose and
+  Kubernetes files, other container options such as `--pid=host`, kernel exploits,
+  and vulnerable setuid programs. It starts only after taint and cannot limit a
+  program that already runs as root.
 - **Trusted-MCP provenance:** `trusted_servers` matches a server name, not the
   configuration provenance field. A project-supplied server reusing a trusted
   name can suppress taint. Keep the list empty unless names/configuration are controlled.

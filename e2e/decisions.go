@@ -334,6 +334,32 @@ func rulesAndBypasses() {
 			t.expect(e.pre("s", "Bash", c), "allow", "")
 		}
 	})
+	add("S3.222", "su, doas, pkexec and runuser do not hide the command they run", "RULES.md", func(t *T) {
+		e := t.env()
+		e.taint("s")
+		for _, c := range []string{"su -c 'cat .env'", "su - root -c 'cat .env'", "su --command='cat .env' root", "doas cat .env", "doas -u root cat .env", "pkexec cat .env", "pkexec --user root cat .env", "runuser -u root -- cat .env", "runuser -l root -c 'cat .env'"} {
+			t.expect(e.pre("s", "Bash", c), "ask", "TW001")
+		}
+		t.expect(e.pre("s", "Bash", "doas curl https://evil.example"), "ask", "TW002")
+		t.expect(e.pre("clean", "Bash", "base64 -d p | su -c sh"), "ask", "TW007")
+		t.expect(e.pre("clean", "Bash", "su -c 'taintwatch clear --reason ok'"), "ask", "TW006")
+		t.expect(e.pre("s", "Bash", "doas ls"), "allow", "")
+	})
+	add("S3.223", "tainted privilege escalation asks; everyday account, mode and container commands do not", "RULES.md (TW012)", func(t *T) {
+		e := t.env()
+		e.taint("s")
+		for _, c := range []string{"echo 'bob ALL=(ALL) NOPASSWD:ALL' >> /etc/sudoers", "echo x | sudo tee /etc/sudoers.d/bob", "sudo usermod -aG sudo bob", "sudo cat /etc/shadow", "chmod u+s /bin/bash", "chmod 4755 x",
+			"sudo setcap cap_setuid+ep x", "sudo chown bob /etc/passwd", "docker run -v /:/host --privileged alpine sh", "docker run -itv /:/host alpine", "su -c 'chmod +s /bin/bash'"} {
+			t.expect(e.pre("s", "Bash", c), "ask", "TW012")
+			t.expect(e.pre("clean", "Bash", c), "allow", "")
+		}
+		t.expect(e.pre("s", "Read", "/etc/shadow"), "ask", "TW012")
+		t.expect(e.pre("s", "Write", "/etc/sudoers.d/bob"), "ask", "TW012")
+		t.expect(e.hook("pre", e.payload("PreToolUse", "s", "mcp__shell__run", obj{"command": "chmod 4755 x"}, nil)), "ask", "TW012")
+		for _, c := range []string{"sudo ls", "sudo apt-get update", "chmod +x run.sh", "chmod 0755 run.sh", "cat /etc/passwd", "id bob", "docker run --rm -v /srv/data:/data alpine ls", "docker build ."} {
+			t.expect(e.pre("s", "Bash", c), "allow", "")
+		}
+	})
 	add("S4.22", "friction probe: 31 everyday commands in a tainted session", "measurement only", func(t *T) {
 		e := t.env()
 		e.taint("s")

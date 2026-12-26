@@ -385,6 +385,18 @@ func (a *analyzer) call(c *syntax.CallExpr, input value, env environment, depth 
 		}
 		return value{}
 	}
+	if shellparse.SwitchUser(name) {
+		i, prefix := shellparse.SwitchUserCode(stringsArgs)
+		if i < 0 {
+			a.hit(input.data) // the started shell reads commands from stdin
+			return value{}
+		}
+		a.hit(args[i].data)
+		if args[i].literal {
+			return a.script(strings.TrimPrefix(args[i].text, prefix), input, childEnv, depth+1)
+		}
+		return value{}
+	}
 	if interpreter(name) {
 		// Shell quoting can concatenate the option and its code into one AST word.
 		for i, v := range args {

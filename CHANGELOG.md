@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - TW010 asks before an MCP tool posts or sends content in a tainted session.
 - TW011 asks before running or installing a package that the project does not declare and that is
   not widely used, in a tainted session.
+- TW012 asks before a recognized step that gives administrator rights, in a tainted session.
+- Commands run through `su -c`, `doas`, `pkexec` and `runuser` are checked like those run through `sudo`.
 - JavaScript given to browser MCP tools is checked for addresses outside the allowlist.
 - Experimental: untrusted results carry a note (`classifierContext`) for Claude Code's auto mode
   classifier.

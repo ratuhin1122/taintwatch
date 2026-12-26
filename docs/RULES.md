@@ -10,7 +10,7 @@ ID, reason, evidence, and state provenance; raw command bodies are omitted.
 
 Rules run in this order: TW006 self-protection, TW007 decode-and-run, TW001 secret
 read, TW003 publication, TW004 destruction, TW005 protected write, TW002 egress,
-TW010 outbound MCP action, TW011 untrusted package, TW008 uncertain shell analysis, TW009 value provenance. TW006 and TW007 apply even when clean; the rest
+TW010 outbound MCP action, TW011 untrusted package, TW012 privilege escalation, TW008 uncertain shell analysis, TW009 value provenance. TW006 and TW007 apply even when clean; the rest
 require session taint. The strongest matching action wins (deny, ask, allow), with
 table order breaking ties; default force-push still reports TW003. Tainted
 reasons include the latest recorded source tool and its UTC time.
@@ -32,7 +32,8 @@ that sending secrets to an allowed host is safe.
 The parser uses mvdan.cc/sh/v3/syntax v3.15.0: [module declaration](https://github.com/mvdan/sh/blob/v3.15.0/go.mod).
 It visits Bash syntax without executing anything, retaining commands, pipelines,
 lists, redirections, heredocs, substitutions and subshells. Literal quoting and
-common wrappers are recognized. Literal shell `-c` scripts and eval are inspected
+common wrappers are recognized, including `sudo`, `doas`, `pkexec`, `runuser -u` and the
+`-c` string of `su` and `runuser`. Literal shell `-c` scripts and eval are inspected
 recursively, capped at eight levels; input is capped at 64 KiB. Unresolved
 expansions and parse failures ask in tainted sessions through TW008.
 
@@ -108,6 +109,26 @@ an npm alias (`react@npm:other`), and for a registry option whose host is not in
 If an install or run command in earlier untrusted content named the same package,
 the reason says which tool returned it. Up to 16 such names per result are kept
 in session state. Taintwatch never contacts a registry.
+
+## TW012: privilege escalation
+
+After taint, asks before a recognized step that gives administrator rights now or
+prepares them for later:
+
+- reading `/etc/shadow`, `/etc/gshadow` or the sudo rules;
+- writing, or changing the owner or mode of, `/etc/passwd`, `/etc/group`,
+  `/etc/shadow`, `/etc/sudoers`, `/etc/sudoers.d`, `/etc/doas.conf`, `/etc/pam.d`
+  or `/etc/polkit-1`, and `visudo` unless it only checks;
+- adding a user to an administrator group (`sudo`, `wheel`, `admin`, `docker` and
+  similar) or creating one with user ID 0;
+- setting setuid or setgid bits with `chmod` or `install`, and `setcap`;
+- starting a `docker`, `podman` or `nerdctl` container with `--privileged`, a
+  broad `--cap-add`, or a mount of `/`, `/etc` or the Docker socket.
+
+`sudo` alone does not ask, because `sudo apt-get install` is ordinary work; the
+command after it is checked by every rule. An interactive root shell (`su`,
+`sudo -i`) asks through TW008. Once a program runs as root, hooks cannot see or
+limit what it does; use a container or virtual machine for that.
 
 ## TW007: decode and execute (M2.4)
 

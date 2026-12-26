@@ -136,6 +136,17 @@ func parse(source string, depth int) (r Result) {
 					r.Uncertain = true
 				}
 			}
+			if SwitchUser(c.Name) {
+				// The script stays unresolved when any part of it is an expansion.
+				i, prefix := SwitchUserCode(c.Args)
+				if i < 0 {
+					r.Uncertain = true
+				} else if code, ok := literal(v.Args[len(v.Args)-len(words)+i+1]); ok {
+					r.merge(parse(strings.TrimPrefix(code, prefix), depth+1))
+				} else {
+					r.Uncertain = true
+				}
+			}
 			if c.Name == "eval" {
 				r.Uncertain = true
 				if !dynamic {
@@ -438,7 +449,10 @@ func Unwrap(w []string) []string {
 		name := path.Base(w[0])
 		i := 1
 		switch name {
-		case "sudo", "env", "command", "builtin", "nohup", "timeout", "xargs", "nice", "exec":
+		case "sudo", "doas", "pkexec", "runuser", "env", "command", "builtin", "nohup", "timeout", "xargs", "nice", "exec":
+			if name == "runuser" && !runuserCommand(w) {
+				return w
+			}
 			for i < len(w) {
 				a := w[i]
 				if a == "--" {
@@ -447,7 +461,7 @@ func Unwrap(w []string) []string {
 				}
 				if strings.HasPrefix(a, "-") {
 					i++
-					takesValue := (name == "exec" && a == "-a") || (name == "sudo" && containsName(a, "-u", "-g", "-C", "--user", "--group", "--chdir")) || (name == "env" && containsName(a, "-u", "-C", "--unset", "--chdir")) || (name == "timeout" && containsName(a, "-k", "-s", "--kill-after", "--signal")) || (name == "xargs" && containsName(a, "-n", "-P", "-I", "-s", "--max-args", "--max-procs", "--replace")) || (name == "nice" && containsName(a, "-n", "--adjustment"))
+					takesValue := (name == "exec" && a == "-a") || (name == "sudo" && containsName(a, "-u", "-g", "-C", "--user", "--group", "--chdir")) || userSwitchValue(name, a) || (name == "env" && containsName(a, "-u", "-C", "--unset", "--chdir")) || (name == "timeout" && containsName(a, "-k", "-s", "--kill-after", "--signal")) || (name == "xargs" && containsName(a, "-n", "-P", "-I", "-s", "--max-args", "--max-procs", "--replace")) || (name == "nice" && containsName(a, "-n", "--adjustment"))
 					if takesValue {
 						if i < len(w) {
 							i++
@@ -474,10 +488,66 @@ func Unwrap(w []string) []string {
 	return w
 }
 
+// userSwitchValue reports options of doas, pkexec and runuser that take a value.
+func userSwitchValue(name, a string) bool {
+	return name == "doas" && containsName(a, "-u", "-C", "-a") || name == "pkexec" && containsName(a, "--user", "-u") || name == "runuser" && containsName(a, "-u", "--user", "-g", "--group", "-G", "--supp-group")
+}
+
+// runuserCommand separates "runuser -u USER COMMAND" from the su-like form, whose
+// command is a -c string.
+func runuserCommand(w []string) bool {
+	for _, a := range w[1:] {
+		if a == "-u" || a == "--user" || strings.HasPrefix(a, "--user=") {
+			return true
+		}
+		if !strings.HasPrefix(a, "-") {
+			return false
+		}
+	}
+	return false
+}
+
+// SwitchUser reports whether name starts a shell as another user, like su.
+func SwitchUser(name string) bool { return name == "su" || name == "runuser" }
+
+// SwitchUserCode finds the shell source in su or runuser arguments. It returns the
+// argument index and the prefix to remove from it, or -1 when a shell is started
+// without one. Options may follow the user name.
+func SwitchUserCode(args []string) (int, string) {
+	for i, a := range args {
+		switch {
+		case containsName(a, "--command", "--session-command"):
+			if i+1 < len(args) {
+				return i + 1, ""
+			}
+		case strings.HasPrefix(a, "--command="):
+			return i, "--command="
+		case strings.HasPrefix(a, "--session-command="):
+			return i, "--session-command="
+		case strings.HasPrefix(a, "-") && !strings.HasPrefix(a, "--"):
+			// Short options combine: -lc CODE, -cCODE. Others with a value end the group.
+			at := strings.IndexAny(a, "csgGTw")
+			if at < 0 || a[at] != 'c' {
+				continue
+			}
+			if at+1 < len(a) {
+				return i, a[:at+1]
+			}
+			if i+1 < len(args) {
+				return i + 1, ""
+			}
+		}
+	}
+	return -1, ""
+}
+
 func uncertainWrapper(w []string) bool {
 	for len(w) > 0 {
 		name := path.Base(w[0])
-		if !containsName(name, "sudo", "env", "command", "builtin", "nohup", "timeout", "xargs", "nice", "exec") {
+		if name == "runuser" && !runuserCommand(w) {
+			return false
+		}
+		if !containsName(name, "sudo", "doas", "pkexec", "runuser", "env", "command", "builtin", "nohup", "timeout", "xargs", "nice", "exec") {
 			return false
 		}
 		i := 1
@@ -488,8 +558,8 @@ func uncertainWrapper(w []string) bool {
 				break
 			}
 			if strings.HasPrefix(a, "-") {
-				value := name == "exec" && a == "-a" || name == "sudo" && containsName(a, "-u", "-g", "--user", "--group") || name == "env" && containsName(a, "-u", "--unset") || name == "timeout" && containsName(a, "-k", "-s", "--kill-after", "--signal") || name == "xargs" && containsName(a, "-n", "-P", "-I", "-s", "--max-args", "--max-procs", "--replace") || name == "nice" && containsName(a, "-n", "--adjustment")
-				flag := name == "exec" && containsName(a, "-c", "-l", "-cl", "-lc") || name == "sudo" && containsName(a, "-n", "-E", "-H") || name == "env" && containsName(a, "-i", "--ignore-environment") || name == "command" && containsName(a, "-p", "-v", "-V") || name == "xargs" && containsName(a, "-0", "-r", "-t")
+				value := name == "exec" && a == "-a" || name == "sudo" && containsName(a, "-u", "-g", "--user", "--group") || userSwitchValue(name, a) || name == "env" && containsName(a, "-u", "--unset") || name == "timeout" && containsName(a, "-k", "-s", "--kill-after", "--signal") || name == "xargs" && containsName(a, "-n", "-P", "-I", "-s", "--max-args", "--max-procs", "--replace") || name == "nice" && containsName(a, "-n", "--adjustment")
+				flag := name == "exec" && containsName(a, "-c", "-l", "-cl", "-lc") || name == "sudo" && containsName(a, "-n", "-E", "-H") || name == "doas" && a == "-n" || name == "pkexec" && containsName(a, "--disable-internal-agent", "--keep-cwd") || name == "env" && containsName(a, "-i", "--ignore-environment") || name == "command" && containsName(a, "-p", "-v", "-V") || name == "xargs" && containsName(a, "-0", "-r", "-t")
 				if !value && !flag {
 					return true
 				}

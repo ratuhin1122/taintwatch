@@ -32,7 +32,7 @@ The default reader prefixes are `gh issue view`, `gh pr view`, `gh pr diff`,
 `gh api`, `curl`, and `wget`. `ReaderCommands` adds custom literal word prefixes.
 The Bash AST parser recognizes ordinary quoting, comments, command separators,
 leading assignments, substitutions, literal nested shell scripts and common
-`env`/`command`/`sudo`/`xargs`/`nohup`/`timeout` wrappers. Matching respects
+`env`/`command`/`sudo`/`doas`/`su -c`/`xargs`/`nohup`/`timeout` wrappers. Matching respects
 whole words, so `curling`, `gh pr difference`, and an echoed reader string do not
 match. It never runs commands or performs shell expansion. Incomplete quoting
 retains any recognized literal prefix but does not taint an unrelated command.
