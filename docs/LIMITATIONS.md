@@ -96,9 +96,13 @@ not establish that a session, command, document or destination is safe.
 
 ## Deferred integration gaps
 
-- **MCP action adapters:** generic MCP tool inputs are not mapped to Read/Write,
-  egress or shell action semantics. A filesystem MCP read of `.env` can evade
-  TW001 even though the preceding MCP result tainted the session.
+- **MCP action arguments:** MCP servers define their own schemas, so inputs are
+  mapped by argument name and read/write intent by tool name. A file, URL or
+  command under an unrecognized name, inside a JSON string, or in script/code
+  text is missed. SQL checks cover plain `DROP`, `TRUNCATE` and `DELETE` without
+  `WHERE`, not procedures or dollar-quoted blocks. Sending text out through an
+  MCP tool (issue, comment, chat message) is not checked. Paths in a remote
+  repository are treated like local ones, so they can ask unnecessarily.
 - **Trusted-MCP provenance:** `trusted_servers` matches a server name, not the
   configuration provenance field. A project-supplied server reusing a trusted
   name can suppress taint. Keep the list empty unless names/configuration are controlled.

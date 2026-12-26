@@ -14,12 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Advisory govulncheck/gosec CI reports and pinned action commits.
 - `make e2e`: end-to-end tests against the compiled binary; see `e2e/REPORT.md`.
 - `allow` and `disallow` write audit records.
+- MCP tool calls are checked by the existing rules: paths, URLs, hosts, shell commands and
+  destructive SQL in their arguments. See `docs/RULES.md`.
 - Demo GIF rendered from recorded binary output (`scripts/demo-capture.py`, `scripts/demo-render.py`).
 
 ### Changed
 
 - `clear` asks for confirmation; non-interactive use needs `--yes`.
-- Replay snapshot version is now 4; older snapshots are reported as unreplayable.
+- Replay snapshot version is now 5; older snapshots are reported as unreplayable.
 
 ### Fixed
 

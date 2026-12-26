@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/ratuhin1122/taintwatch/internal/audit"
 	"github.com/ratuhin1122/taintwatch/internal/hookio"
@@ -53,8 +54,14 @@ func Pre(ctx context.Context, reader io.Reader, override string, observe func(st
 		p.SelfPaths = append(p.SelfPaths, filepath.Join(root, "bin", "taintwatch-launcher"))
 	}
 	input := rules.Input{Policy: p, Tool: in.ToolName, CWD: in.CWD, Command: args.Command, FilePath: args.FilePath, URL: args.URL}
-	if in.ToolName == "Bash" && argsErr == nil {
-		input.Shell = shellparse.Parse(args.Command)
+	if strings.HasPrefix(in.ToolName, "mcp__") {
+		var m hookio.MCPArguments
+		m, argsErr = in.MCPArguments()
+		input.Command = m.Command
+		input.MCP = rules.NewMCP(in.ToolName, m.Paths, m.URLs, m.Hosts, m.SQL, m.Incomplete)
+	}
+	if (in.ToolName == "Bash" || input.Command != "") && argsErr == nil {
+		input.Shell = shellparse.Parse(input.Command)
 	}
 	known := rules.EvaluateEssential(input)
 	store, err := rt.Store(loaded.Config)
@@ -116,10 +123,8 @@ func Pre(ctx context.Context, reader io.Reader, override string, observe func(st
 	if session.Degraded {
 		input.Session.Tainted = true
 	}
-	if in.ToolName == "Bash" {
-		if input.Shell.Unparseable && !session.Tainted {
-			return failure("shell parsing")
-		}
+	if input.Shell.Unparseable && !session.Tainted {
+		return failure("shell parsing")
 	}
 	if ctx.Err() != nil {
 		return preFailure("closed", "deadline")

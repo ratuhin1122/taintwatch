@@ -243,7 +243,7 @@ All other documented commands that could be run offline worked as described.
 ## Observations, not counted as bugs
 
 - An unquoted `?` in a URL counts as a shell glob, so `curl https://api.github.com/repos/o/r/issues?page=2` asks through TW008 in a tainted session.
-- Reads of `.env` through programs that are not in the extractor list (for example `nl .env`) and through filesystem MCP servers are allowed. LIMITATIONS.md says so (S3.200, S3.201).
+- Reads of `.env` through programs that are not in the extractor list (for example `nl .env`) and through filesystem MCP servers are allowed. LIMITATIONS.md says so (S3.200, S3.201). Update: filesystem MCP reads ask since the MCP action checks were added; S3.201 now expects that.
 - Tools other than Read, Write, Edit, Bash and WebFetch have no action rules. Grep, MultiEdit and NotebookEdit were not tested because the docs do not claim them.
 
 ## What to fix first

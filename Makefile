@@ -30,6 +30,8 @@ fuzz:
 	$(GO) test ./internal/shellparse -run='^$$' -fuzz=FuzzParse -fuzztime=$(FUZZTIME) -parallel=$(FUZZWORKERS)
 	$(GO) test ./cmd/taintwatch -run='^$$' -fuzz=FuzzDispatcher -fuzztime=$(FUZZTIME) -parallel=$(FUZZWORKERS)
 	$(GO) test ./internal/hookio -run='^$$' -fuzz=FuzzDecoder -fuzztime=$(FUZZTIME) -parallel=$(FUZZWORKERS)
+	$(GO) test ./internal/hookio -run='^$$' -fuzz=FuzzMCPArguments -fuzztime=$(FUZZTIME) -parallel=$(FUZZWORKERS)
+	$(GO) test ./internal/rules -run='^$$' -fuzz=FuzzDestructiveSQL -fuzztime=$(FUZZTIME) -parallel=$(FUZZWORKERS)
 	$(GO) test ./internal/state -run='^$$' -fuzz=FuzzSessionState -fuzztime=$(FUZZTIME) -parallel=$(FUZZWORKERS)
 	$(GO) test ./internal/state -run='^$$' -fuzz=FuzzSanitizeSessionID -fuzztime=$(FUZZTIME) -parallel=$(FUZZWORKERS)
 	$(GO) test ./internal/taint -run='^$$' -fuzz=FuzzCommandWords -fuzztime=$(FUZZTIME) -parallel=$(FUZZWORKERS)

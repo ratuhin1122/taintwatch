@@ -36,6 +36,31 @@ common wrappers are recognized. Literal shell `-c` scripts and eval are inspecte
 recursively, capped at eight levels; input is capped at 64 KiB. Unresolved
 expansions and parse failures ask in tainted sessions through TW008.
 
+## MCP actions
+
+Inputs of `mcp__<server>__<tool>` calls are turned into the same facts as built-in
+tool calls, then judged by the same rules. No rule or setting is added.
+
+| Argument name (case, `_` and `-` ignored) | Used as | Rules |
+| --- | --- | --- |
+| ends in `path`, `file`, `filename`, `dir`, `directory`, `folder` (or plural); `source`, `destination`, `from`, `to` and similar; `file://` URIs | file path | TW001, TW005, TW006, TW009 |
+| ends in `url` or `uri`; `href`, `link`, `endpoint`, `webhook`; any value that is one network URL; `host`, `hostname` | network destination | TW002, TW009 |
+| `command`, `commands`, `cmd`, `commandline`, `shellcommand`, with sibling `args` | Bash source | all shell rules |
+| `sql`, `query`, `statement` (or plural) | SQL | TW004 for `DROP TABLE/DATABASE/SCHEMA`, `TRUNCATE`, `DELETE` without `WHERE` |
+
+The tool name decides whether a path is read or written: `read_file` reads,
+`write_file` writes, `move_file` does both. An unknown name counts as both. Tools
+named like a search never have their query read as SQL.
+
+Not used: message text (`body`, `content`, `text`, `title`, `message` and similar)
+and arguments starting with `repo`, `project`, `workspace`, `root` or `cwd`, which
+say where a tool works. At most 128 values and 16 levels are read; a larger input
+asks through TW008 after taint. `trusted_servers` stops a server's results from
+tainting; it does not exempt its actions.
+
+To use a local app through a browser MCP server without asks, run
+`taintwatch allow domain localhost`.
+
 ## TW007: decode and execute (M2.4)
 
 `internal/detect/decoderun` uses the retained Bash AST, not the flattened command

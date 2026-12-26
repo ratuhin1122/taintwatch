@@ -14,14 +14,14 @@ func valueMatch(in Input) []string {
 	if !sensitive {
 		// Executable paths are sensitive, but printing an argument through a
 		// harmless absolute executable (e.g. /usr/bin/printf) is not.
-		if in.Tool == "Bash" {
+		if in.runsShell() {
 			for _, c := range in.Shell.Commands {
 				if strings.Contains(c.Executable, "/") {
 					args = append(args, c.Executable)
 				}
 			}
 		}
-	} else if in.Tool == "Bash" {
+	} else if in.runsShell() {
 		for _, c := range in.Shell.Commands {
 			args = append(args, c.Executable)
 			args = append(args, c.Args...)
@@ -32,6 +32,9 @@ func valueMatch(in Input) []string {
 		args = []string{in.URL}
 	} else if in.FilePath != "" {
 		args = []string{in.FilePath}
+	}
+	if sensitive && in.MCP != nil {
+		args = append(append(append(append(args, in.MCP.Reads...), in.MCP.Writes...), in.MCP.URLs...), in.MCP.Hosts...)
 	}
 	if len(args) == 0 {
 		return nil
@@ -98,7 +101,7 @@ func valueMatch(in Input) []string {
 // Provenance alone is not a risky action. Ordinary in-project source reads and
 // printed references must remain usable after web or MCP search results.
 func sensitiveValueAction(in Input) bool {
-	if in.Tool == "WebFetch" {
+	if in.Tool == "WebFetch" || in.MCP != nil && len(in.MCP.URLs)+len(in.MCP.Hosts) > 0 {
 		return true
 	}
 	for _, predicate := range []func(Input) []string{secret, protected, self, publish, destructive, decodeRun, uncertain} {
@@ -106,7 +109,7 @@ func sensitiveValueAction(in Input) bool {
 			return true
 		}
 	}
-	if in.Tool == "Bash" {
+	if in.runsShell() {
 		if len(in.Shell.Networks) > 0 {
 			return true
 		}
@@ -116,8 +119,11 @@ func sensitiveValueAction(in Input) bool {
 			}
 		}
 	}
-	if in.Tool == "Read" || in.Tool == "Write" || in.Tool == "Edit" || in.Tool == "Bash" {
+	if in.Tool == "Read" || in.Tool == "Write" || in.Tool == "Edit" || in.Tool == "Bash" || in.MCP != nil {
 		candidates := paths(in, in.Tool != "Read")
+		if in.MCP != nil {
+			candidates = append(candidates, in.MCP.Reads...)
+		}
 		for _, p := range candidates {
 			for _, v := range variants(in, p) {
 				if !filepath.IsAbs(v) {

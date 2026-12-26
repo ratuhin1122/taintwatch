@@ -47,7 +47,11 @@ type Input struct {
 	Session                           state.Session
 	Tool, CWD, Command, FilePath, URL string
 	Shell                             shellparse.Result
+	MCP                               *MCP // set only for mcp__* tools
 }
+
+// runsShell reports whether Shell holds a parsed command for this tool.
+func (in Input) runsShell() bool { return in.Tool == "Bash" || in.MCP != nil && in.Command != "" }
 
 // Rule is the stable policy table; predicates inspect normalized facts, never JSON.
 type Rule struct {
@@ -115,6 +119,9 @@ func evaluate(in Input, capture, extras bool) (Decision, Snapshot) {
 			}
 			if pass == 1 && hasOverride {
 				facts := []string{in.Tool, in.Command, in.FilePath, in.URL}
+				if in.MCP != nil {
+					facts = append(append(append(append(facts, in.MCP.Reads...), in.MCP.Writes...), in.MCP.URLs...), in.MCP.SQL...)
+				}
 				for _, pattern := range override.Compiled {
 					if budget == 0 {
 						snapshot.Version = 0 // incomplete match facts cannot be replayed
@@ -189,7 +196,7 @@ func paths(in Input, write bool) []string {
 	} else {
 		ps = append(ps, in.Shell.Reads...)
 	}
-	if in.Tool == "Bash" {
+	if in.runsShell() {
 		cwd := in.CWD
 		originals := append([]string{}, ps...)
 		for _, c := range in.Shell.Commands {
@@ -207,6 +214,14 @@ func paths(in Input, write bool) []string {
 					}
 				}
 			}
+		}
+	}
+	// Added after cd handling: MCP path arguments do not follow a shell cd.
+	if in.MCP != nil {
+		if write {
+			ps = append(ps, in.MCP.Writes...)
+		} else {
+			ps = append(ps, in.MCP.Reads...)
 		}
 	}
 	return ps
@@ -262,7 +277,7 @@ func variants(in Input, p string) []string {
 	return out
 }
 func secret(in Input) []string {
-	if in.Tool != "Read" && in.Tool != "Bash" {
+	if in.Tool != "Read" && in.Tool != "Bash" && in.MCP == nil {
 		return nil
 	}
 	patterns := in.Policy.Secrets
@@ -308,7 +323,9 @@ func contains(s string, ss ...string) bool {
 	return false
 }
 func segment(s, p string) bool { return strings.Contains("/"+s+"/", "/"+p+"/") }
-func writing(in Input) bool    { return in.Tool == "Write" || in.Tool == "Edit" || in.Tool == "Bash" }
+func writing(in Input) bool {
+	return in.Tool == "Write" || in.Tool == "Edit" || in.Tool == "Bash" || in.MCP != nil
+}
 func protected(in Input) []string {
 	if !writing(in) {
 		return nil
@@ -433,6 +450,13 @@ func prefix(a []string, ps ...string) bool {
 	return true
 }
 func destructive(in Input) []string {
+	if in.MCP != nil {
+		for _, s := range in.MCP.SQL {
+			if destructiveSQL(s) {
+				return []string{"destructive SQL statement"}
+			}
+		}
+	}
 	for _, c := range in.Shell.Commands {
 		a := strings.Join(c.Args, " ")
 		words := nonflags(c.Args)
@@ -496,6 +520,18 @@ func egress(in Input) []string {
 			return []string{"destination " + safeHost(h)}
 		}
 	}
+	if in.MCP != nil {
+		for _, u := range in.MCP.URLs {
+			if h := shellparse.Host(u); h == "" || !allowed(h) {
+				return []string{"destination " + safeHost(h)}
+			}
+		}
+		for _, s := range in.MCP.Hosts {
+			if h := shellparse.Host(s); h == "" || !allowed(h) {
+				return []string{"destination " + safeHost(h)}
+			}
+		}
+	}
 	for _, n := range in.Shell.Networks {
 		if len(n.Hosts) == 0 || n.LowConfidence {
 			return []string{n.Command + " with unresolved destination"}
@@ -515,13 +551,16 @@ func safeHost(h string) string {
 	return h
 }
 func uncertain(in Input) []string {
-	if in.Tool == "Bash" && (in.Shell.Unparseable || in.Shell.Uncertain) {
+	if in.MCP != nil && in.MCP.Incomplete {
+		return []string{"MCP arguments exceed the analysis limit"}
+	}
+	if in.runsShell() && (in.Shell.Unparseable || in.Shell.Uncertain) {
 		return []string{"unparseable or dynamic shell expansion"}
 	}
 	return nil
 }
 func decodeRun(in Input) []string {
-	if in.Tool != "Bash" {
+	if !in.runsShell() {
 		return nil
 	}
 	return decoderun.Analyze(in.Shell).Evidence()
