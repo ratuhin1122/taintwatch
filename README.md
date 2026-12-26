@@ -153,6 +153,7 @@ Defaults below apply after session taint unless explicitly marked always. An ask
 | Recognized decode/download-and-execute shapes | Ask, even when clean | TW007 |
 | Unparseable or uncertain shell analysis | Ask | TW008 |
 | Reuse of an extracted untrusted value or supported encoding in a sensitive action | Ask; an allowed hostname alone is excluded | TW009 |
+| MCP tools that post or send (GitHub issue or comment, Slack message, email, deploy) | Ask | TW010 |
 | Ordinary development actions without a matched rule | Allow, subject to native permissions | — |
 
 ## Limitations
@@ -164,7 +165,7 @@ Defaults below apply after session taint unless explicitly marked always. An ask
 - **Clean sessions.** Most rules start only after untrusted content is seen. A clean session can read `.env` without an ask.
 - **Shell tricks.** Shell analysis is best-effort. Aliases, sourced files, scripts, other languages, paths built at run time and renamed programs can hide an action. `echo .env | xargs cat` is understood; file names produced by `find` or another program are not.
 - **Allowed hosts.** Data can still leave through an allowlisted host such as github.com. Redirects, DNS, SSH aliases and git remotes are not resolved.
-- **MCP tools.** MCP *actions* are checked by argument name (`path`, `url`, `command`, `sql` and similar). Unusual names are missed, and posting text through an MCP tool (a GitHub comment, a Slack message) does not ask.
+- **MCP tools.** MCP *actions* are checked by argument name (`path`, `url`, `command`, `sql` and similar). Posting or sending is recognised by tool name. Unusual names are missed, and so is text typed into a web page through a browser tool.
 - **Rewritten values.** Reuse of untrusted values is matched exactly or in a few encodings. Paraphrased, split or nested-encoded values are missed.
 - **Content detectors only report.** Hidden-text and encoded-text findings go to the audit log. They never block or ask.
 - **Tools outside the hooks.** Taintwatch sees only the tool calls Claude Code sends to its hooks. Disabled or miswired hooks protect nothing.

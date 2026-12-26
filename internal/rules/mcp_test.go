@@ -63,7 +63,7 @@ func TestMCPActions(t *testing.T) {
 		{"mcp__filesystem__search_files", `{"path":"/project","pattern":".env"}`, "", false},
 		{"mcp__git__git_commit", `{"repo_path":"/work/taintwatch","message":"rm -rf old .env docs"}`, "", false},
 		{"mcp__github__get_issue", `{"owner":"o","repo":"taintwatch","issue_number":1}`, "", false},
-		{"mcp__github__add_issue_comment", `{"owner":"o","repo":"r","body":"See https://docs.example and .env"}`, "", false},
+		{"mcp__github__add_issue_comment", `{"owner":"o","repo":"r","body":"See https://docs.example and .env"}`, "TW010", false},
 		{"mcp__fetch__fetch", `{"url":"https://github.com/o/r"}`, "", false},
 		{"mcp__context7__query_docs", `{"libraryId":"/vercel/next.js","query":"how to drop table users"}`, "", false},
 		{"mcp__search__web_search", `{"query":"DROP TABLE users"}`, "", false},
@@ -72,7 +72,7 @@ func TestMCPActions(t *testing.T) {
 		{"mcp__pg__query", `{"sql":"-- DROP TABLE users\nSELECT 1"}`, "", false},
 		{"mcp__shell__run", `{"command":"npm test"}`, "", false},
 		{"mcp__playwright__browser_click", `{"element":"Submit button","ref":"e12"}`, "", false},
-		{"mcp__slack__post_message", `{"channel":"C1","text":"done"}`, "", false},
+		{"mcp__slack__post_message", `{"channel":"C1","text":"done"}`, "TW010", false},
 	} {
 		for _, tainted := range []bool{false, true} {
 			d := Evaluate(mcpInput(t, tc.tool, tc.args, tainted))

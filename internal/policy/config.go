@@ -54,7 +54,7 @@ type Rule struct {
 	Compiled   []*regexp.Regexp `yaml:"-" json:"-"`
 }
 
-var RuleIDs = []string{"TW001", "TW002", "TW003", "TW004", "TW005", "TW006", "TW007", "TW008", "TW009"}
+var RuleIDs = []string{"TW001", "TW002", "TW003", "TW004", "TW005", "TW006", "TW007", "TW008", "TW009", "TW010"}
 
 // Defaults is the single source of production policy defaults. It owns all slices.
 func Defaults() Config {

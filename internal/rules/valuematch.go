@@ -104,7 +104,7 @@ func sensitiveValueAction(in Input) bool {
 	if in.Tool == "WebFetch" || in.MCP != nil && len(in.MCP.URLs)+len(in.MCP.Hosts) > 0 {
 		return true
 	}
-	for _, predicate := range []func(Input) []string{secret, protected, self, publish, destructive, decodeRun, uncertain} {
+	for _, predicate := range []func(Input) []string{secret, protected, self, publish, destructive, decodeRun, uncertain, outbound} {
 		if len(predicate(in)) > 0 {
 			return true
 		}

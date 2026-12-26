@@ -100,8 +100,9 @@ not establish that a session, command, document or destination is safe.
   mapped by argument name and read/write intent by tool name. A file, URL or
   command under an unrecognized name, inside a JSON string, or in script/code
   text is missed. SQL checks cover plain `DROP`, `TRUNCATE` and `DELETE` without
-  `WHERE`, not procedures or dollar-quoted blocks. Sending text out through an
-  MCP tool (issue, comment, chat message) is not checked. Paths in a remote
+  `WHERE`, not procedures or dollar-quoted blocks. TW010 recognizes
+  posting and sending by tool name only: an unusual name, or text typed or
+  submitted through a browser tool, is missed. Paths in a remote
   repository are treated like local ones, so they can ask unnecessarily.
 - **Trusted-MCP provenance:** `trusted_servers` matches a server name, not the
   configuration provenance field. A project-supplied server reusing a trusted

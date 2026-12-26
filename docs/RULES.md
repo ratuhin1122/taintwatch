@@ -10,7 +10,7 @@ ID, reason, evidence, and state provenance; raw command bodies are omitted.
 
 Rules run in this order: TW006 self-protection, TW007 decode-and-run, TW001 secret
 read, TW003 publication, TW004 destruction, TW005 protected write, TW002 egress,
-TW008 uncertain shell analysis, TW009 value provenance. TW006 and TW007 apply even when clean; the rest
+TW010 outbound MCP action, TW008 uncertain shell analysis, TW009 value provenance. TW006 and TW007 apply even when clean; the rest
 require session taint. The strongest matching action wins (deny, ask, allow), with
 table order breaking ties; default force-push still reports TW003. Tainted
 reasons include the latest recorded source tool and its UTC time.
@@ -39,7 +39,7 @@ expansions and parse failures ask in tainted sessions through TW008.
 ## MCP actions
 
 Inputs of `mcp__<server>__<tool>` calls are turned into the same facts as built-in
-tool calls, then judged by the same rules. No rule or setting is added.
+tool calls, then judged by the same rules.
 
 | Argument name (case, `_` and `-` ignored) | Used as | Rules |
 | --- | --- | --- |
@@ -60,6 +60,30 @@ tainting; it does not exempt its actions.
 
 To use a local app through a browser MCP server without asks, run
 `taintwatch allow domain localhost`.
+
+## TW010: outbound MCP action
+
+After taint, asks before an MCP tool posts, sends or publishes content. The
+decision uses the tool name only, because any argument can carry private text:
+
+- A sending verb asks: `send`, `post`, `reply`, `publish`, `share`, `upload`,
+  `push`, `deploy` and similar.
+- A changing verb (`create`, `add`, `update`, `save`, `merge` and similar) asks
+  when the object is one other people see, such as an issue, comment, message,
+  page or event, or when the server is a known online service such as GitHub.
+- If the first verb reads (`get`, `list`, `search`), it does not ask.
+
+Local work does not ask: filesystem writes, `git_commit`, memory notes, browser
+clicks and email drafts. A tool with several modes is judged by its name, so some
+harmless calls can ask. The rule cannot tell a comment you requested from one an
+attacker wanted; the ask is where you check. To turn it off, in the user policy:
+
+```yaml
+version: 1
+rules:
+  TW010:
+    enabled: false
+```
 
 ## TW007: decode and execute (M2.4)
 
