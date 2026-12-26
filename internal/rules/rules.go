@@ -70,6 +70,7 @@ var defaults = []Rule{
 	{"TW005", "tainted", Ask, "this action writes protected configuration", protected},
 	{"TW002", "tainted", Ask, "this action may send data to a host outside the allowlist", egress},
 	{"TW010", "tainted", Ask, "this MCP tool posts or sends content to other people or services", outbound},
+	{"TW011", "tainted", Ask, "this command downloads a package the project does not already use", untrustedPackage},
 	{"TW008", "tainted", Ask, "shell analysis cannot resolve this command safely", uncertain},
 	{"TW009", "tainted", Ask, "This argument came from untrusted content read earlier", valueMatch},
 }

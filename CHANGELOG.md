@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MCP tool calls are checked by the existing rules: paths, URLs, hosts, shell commands and
   destructive SQL in their arguments. See `docs/RULES.md`.
 - TW010 asks before an MCP tool posts or sends content in a tainted session.
+- TW011 asks before running or installing a package that the project does not declare and that is
+  not widely used, in a tainted session.
 - Demo GIF rendered from recorded binary output (`scripts/demo-capture.py`, `scripts/demo-render.py`).
 
 ### Changed

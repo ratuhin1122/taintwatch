@@ -104,6 +104,12 @@ not establish that a session, command, document or destination is safe.
   posting and sending by tool name only: an unusual name, or text typed or
   submitted through a browser tool, is missed. Paths in a remote
   repository are treated like local ones, so they can ask unnecessarily.
+- **Package checks:** TW011 looks at package names only. A hijacked release of a
+  declared or popular package, install scripts, `npm install` or `pip install -r`
+  after an edit to a dependency file, registry settings in `.npmrc`, `pip.conf`
+  or environment variables, and managers other than npm, pnpm, yarn, bun, pip,
+  uv, pipx, poetry, pdm, go and cargo are not covered. Of the dependency files,
+  only `package.json` is a protected write (TW005).
 - **Trusted-MCP provenance:** `trusted_servers` matches a server name, not the
   configuration provenance field. A project-supplied server reusing a trusted
   name can suppress taint. Keep the list empty unless names/configuration are controlled.

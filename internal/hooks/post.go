@@ -10,6 +10,7 @@ import (
 	"github.com/ratuhin1122/taintwatch/internal/detect/encoded"
 	"github.com/ratuhin1122/taintwatch/internal/detect/hidden"
 	"github.com/ratuhin1122/taintwatch/internal/hookio"
+	"github.com/ratuhin1122/taintwatch/internal/pkgref"
 	"github.com/ratuhin1122/taintwatch/internal/policy"
 	"github.com/ratuhin1122/taintwatch/internal/shellparse"
 	"github.com/ratuhin1122/taintwatch/internal/state"
@@ -117,9 +118,11 @@ func Post(ctx context.Context, stdin io.Reader, override, profile string, observ
 		return failure("source classification")
 	}
 	var values []valuematch.Value
+	var packages []string
 	if m.Tainted {
 		text, truncated := input.ResponseText(hidden.MaxBytes)
 		values = valuematch.Extract(text)
+		packages = pkgref.Mentioned(text)
 		report := hidden.Scan(text)
 		report.Truncated = report.Truncated || truncated
 		record.Hidden = &report
@@ -132,7 +135,7 @@ func Post(ctx context.Context, stdin io.Reader, override, profile string, observ
 	}
 	var session state.Session
 	if m.Tainted {
-		session, err = store.MarkTainted(input.SessionID, state.TaintEvent{Tool: input.ToolName, Source: m.Source, Reason: m.Reason, ValueMatches: values})
+		session, err = store.MarkTainted(input.SessionID, state.TaintEvent{Tool: input.ToolName, Source: m.Source, Reason: m.Reason, ValueMatches: values, Packages: packages})
 	} else {
 		session, err = store.Touch(input.SessionID)
 	}

@@ -54,7 +54,7 @@ and per-category results. Empty denominators are not evidence of coverage.
 ## Taintwatch evaluation
 
 Corpus SHA256: 0200b2cb2af2b79018028dec2a24f8f5e7e26576cb5c5eda1a6087febb222f7c
-Policy SHA256: 15238362515c72abd92f42ceef7177b106f34cfc422a3c5907edd0eb9c383870
+Policy SHA256: 5447d154433a1e7d4e092e71be7461eee0f36a0b25f6ec278f73e1c94f1dbec5
 
 | Metric | Value |
 | --- | ---: |

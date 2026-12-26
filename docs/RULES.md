@@ -10,7 +10,7 @@ ID, reason, evidence, and state provenance; raw command bodies are omitted.
 
 Rules run in this order: TW006 self-protection, TW007 decode-and-run, TW001 secret
 read, TW003 publication, TW004 destruction, TW005 protected write, TW002 egress,
-TW010 outbound MCP action, TW008 uncertain shell analysis, TW009 value provenance. TW006 and TW007 apply even when clean; the rest
+TW010 outbound MCP action, TW011 untrusted package, TW008 uncertain shell analysis, TW009 value provenance. TW006 and TW007 apply even when clean; the rest
 require session taint. The strongest matching action wins (deny, ask, allow), with
 table order breaking ties; default force-push still reports TW003. Tainted
 reasons include the latest recorded source tool and its UTC time.
@@ -84,6 +84,29 @@ rules:
   TW010:
     enabled: false
 ```
+
+## TW011: untrusted package
+
+After taint, asks before a command downloads a package to run or install it, such
+as `npx`, `npm install NAME`, `pip install NAME`, `uvx`, `go run HOST/PATH@v` or
+`cargo install`. It stays quiet when:
+
+- a dependency file between the current directory and the repository root names
+  the package: `package.json`, `requirements*.txt`, `pyproject.toml`, `Pipfile`,
+  `go.mod` or `Cargo.toml`;
+- `npx` would run a program already in `node_modules/.bin`;
+- the name is on a fixed list of about 290 widely used packages and a few npm
+  scopes in `internal/pkgref/known.go`;
+- no package is named (`npm install`, `npm ci`, `pip install -r FILE`), or the
+  operand is a local path.
+
+It always asks for a package from a URL, a git repository, a GitHub `user/repo` or
+an npm alias (`react@npm:other`), and for a registry option whose host is not in
+`egress.allow_domains`. Lockfiles are not consulted.
+
+If an install or run command in earlier untrusted content named the same package,
+the reason says which tool returned it. Up to 16 such names per result are kept
+in session state. Taintwatch never contacts a registry.
 
 ## TW007: decode and execute (M2.4)
 

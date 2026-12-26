@@ -154,6 +154,7 @@ Defaults below apply after session taint unless explicitly marked always. An ask
 | Unparseable or uncertain shell analysis | Ask | TW008 |
 | Reuse of an extracted untrusted value or supported encoding in a sensitive action | Ask; an allowed hostname alone is excluded | TW009 |
 | MCP tools that post or send (GitHub issue or comment, Slack message, email, deploy) | Ask | TW010 |
+| Running or installing a package that the project does not declare and that is not widely used (`npx`, `npm`, `pip`, `uv`, `go`, `cargo` and similar) | Ask | TW011 |
 | Ordinary development actions without a matched rule | Allow, subject to native permissions | — |
 
 ## Limitations
@@ -166,6 +167,7 @@ Defaults below apply after session taint unless explicitly marked always. An ask
 - **Shell tricks.** Shell analysis is best-effort. Aliases, sourced files, scripts, other languages, paths built at run time and renamed programs can hide an action. `echo .env | xargs cat` is understood; file names produced by `find` or another program are not.
 - **Allowed hosts.** Data can still leave through an allowlisted host such as github.com. Redirects, DNS, SSH aliases and git remotes are not resolved.
 - **MCP tools.** MCP *actions* are checked by argument name (`path`, `url`, `command`, `sql` and similar). Posting or sending is recognised by tool name. Unusual names are missed, and so is text typed into a web page through a browser tool.
+- **Packages.** TW011 checks names, not contents: a compromised release of a declared or popular package does not ask. Installing from a dependency file does not ask either, even if that file was edited earlier in the session.
 - **Rewritten values.** Reuse of untrusted values is matched exactly or in a few encodings. Paraphrased, split or nested-encoded values are missed.
 - **Content detectors only report.** Hidden-text and encoded-text findings go to the audit log. They never block or ask.
 - **Tools outside the hooks.** Taintwatch sees only the tool calls Claude Code sends to its hooks. Disabled or miswired hooks protect nothing.

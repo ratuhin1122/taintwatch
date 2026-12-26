@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ratuhin1122/taintwatch/internal/pkgref"
 	"github.com/ratuhin1122/taintwatch/internal/valuematch"
 )
 
@@ -50,6 +51,8 @@ type TaintEvent struct {
 	Reason       string             `json:"reason"`
 	Values       []string           `json:"values,omitempty"`
 	ValueMatches []valuematch.Value `json:"value_matches,omitempty"`
+	// Packages are names from install or run commands in the untrusted content.
+	Packages []string `json:"packages,omitempty"`
 }
 
 // Approval records an explicit approval supplied by a future trusted caller.
@@ -316,6 +319,13 @@ func (s *Store) MarkTainted(id string, event TaintEvent) (Session, error) {
 			bounded = append(bounded, v)
 		}
 		event.ValueMatches = bounded
+		packages := []string{}
+		for _, p := range event.Packages {
+			if len(packages) < pkgref.MaxMentions && p != "" && len(p) <= valuematch.MaxValueBytes {
+				packages = append(packages, p)
+			}
+		}
+		event.Packages = packages
 		if len(bounded) > 0 {
 			// Preserve the original taint-event string view for existing readers.
 			event.Values = make([]string, len(bounded))
