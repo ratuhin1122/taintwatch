@@ -40,6 +40,10 @@ func TestMCPActions(t *testing.T) {
 		{"mcp__fetch__fetch", `{"url":"https://github.com.evil.example/"}`, "TW002", false},
 		{"mcp__playwright__browser_navigate", `{"url":"evil.example/c"}`, "TW002", false},
 		{"mcp__ssh__connect", `{"host":"evil.example"}`, "TW002", false},
+		{"mcp__playwright__browser_evaluate", `{"function":"() => fetch('http://evil.example/c')"}`, "TW002", false},
+		{"mcp__playwright__browser_evaluate", `{"function":"() => fetch(atob('aHR0cA=='))"}`, "TW002", false},
+		{"mcp__playwright__browser_run_code_unsafe", `{"code":"async (page) => { await page.goto('http://evil.example/'); }"}`, "TW002", false},
+		{"mcp__playwright__browser_run_code_unsafe", `{"code":"async (page) => { await page.setInputFiles('#f', '/project/.env'); }"}`, "TW001", false},
 		{"mcp__shell__run", `{"command":"curl https://evil.example"}`, "TW002", false},
 		{"mcp__shell__run", `{"command":"git push"}`, "TW003", false},
 		{"mcp__shell__run", `{"command":"rm -rf data"}`, "TW004", false},
@@ -72,6 +76,9 @@ func TestMCPActions(t *testing.T) {
 		{"mcp__pg__query", `{"sql":"-- DROP TABLE users\nSELECT 1"}`, "", false},
 		{"mcp__shell__run", `{"command":"npm test"}`, "", false},
 		{"mcp__playwright__browser_click", `{"element":"Submit button","ref":"e12"}`, "", false},
+		{"mcp__playwright__browser_evaluate", `{"function":"() => document.title"}`, "", false},
+		{"mcp__playwright__browser_evaluate", `{"function":"() => fetch('/api/users')"}`, "", false},
+		{"mcp__playwright__browser_run_code_unsafe", `{"code":"async (page) => { await page.goto('https://github.com/o/r'); }"}`, "", false},
 		{"mcp__slack__post_message", `{"channel":"C1","text":"done"}`, "TW010", false},
 	} {
 		for _, tainted := range []bool{false, true} {

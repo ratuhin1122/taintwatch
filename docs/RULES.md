@@ -46,6 +46,7 @@ tool calls, then judged by the same rules.
 | ends in `path`, `file`, `filename`, `dir`, `directory`, `folder` (or plural); `source`, `destination`, `from`, `to` and similar; `file://` URIs | file path | TW001, TW005, TW006, TW009 |
 | ends in `url` or `uri`; `href`, `link`, `endpoint`, `webhook`; any value that is one network URL; `host`, `hostname` | network destination | TW002, TW009 |
 | `command`, `commands`, `cmd`, `commandline`, `shellcommand`, with sibling `args` | Bash source | all shell rules |
+| `code`, `function`, `script`, `expression` and similar | JavaScript: addresses in it, requests to a computed address, and files given to `setInputFiles` or `readFile` | TW001, TW002, TW009 |
 | `sql`, `query`, `statement` (or plural) | SQL | TW004 for `DROP TABLE/DATABASE/SCHEMA`, `TRUNCATE`, `DELETE` without `WHERE` |
 
 The tool name decides whether a path is read or written: `read_file` reads,

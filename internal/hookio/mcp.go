@@ -91,6 +91,8 @@ func (w *mcpWalker) text(key, s string) {
 	}
 	switch {
 	case proseKey(key) || commandKey(key):
+	case codeKey(key):
+		w.code(s)
 	case sqlKey(key):
 		w.add(&w.args.SQL, s)
 	case hostKey(key):

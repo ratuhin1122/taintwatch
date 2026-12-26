@@ -98,8 +98,11 @@ not establish that a session, command, document or destination is safe.
 
 - **MCP action arguments:** MCP servers define their own schemas, so inputs are
   mapped by argument name and read/write intent by tool name. A file, URL or
-  command under an unrecognized name, inside a JSON string, or in script/code
-  text is missed. SQL checks cover plain `DROP`, `TRUNCATE` and `DELETE` without
+  command under an unrecognized name, or inside a
+  JSON string is missed. JavaScript is searched for literal addresses and common
+  request calls, not evaluated: aliased functions, an address assigned to
+  `location` or `src` from a variable, and code loaded from a file are missed.
+  An address in a comment can ask. SQL checks cover plain `DROP`, `TRUNCATE` and `DELETE` without
   `WHERE`, not procedures or dollar-quoted blocks. TW010 recognizes
   posting and sending by tool name only: an unusual name, or text typed or
   submitted through a browser tool, is missed. Paths in a remote

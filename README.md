@@ -167,7 +167,7 @@ Defaults below apply after session taint unless explicitly marked always. An ask
 - **Clean sessions.** Most rules start only after untrusted content is seen. A clean session can read `.env` without an ask.
 - **Shell tricks.** Shell analysis is best-effort. Aliases, sourced files, scripts, other languages, paths built at run time and renamed programs can hide an action. `echo .env | xargs cat` is understood; file names produced by `find` or another program are not.
 - **Allowed hosts.** Data can still leave through an allowlisted host such as github.com. Redirects, DNS, SSH aliases and git remotes are not resolved.
-- **MCP tools.** MCP *actions* are checked by argument name (`path`, `url`, `command`, `sql` and similar). Posting or sending is recognised by tool name. Unusual names are missed, and so is text typed into a web page through a browser tool.
+- **MCP tools.** MCP *actions* are checked by argument name (`path`, `url`, `command`, `sql`, `code` and similar). Browser JavaScript is searched for addresses, not run, so disguised code can get through. Posting or sending is recognised by tool name. Unusual names are missed, and so is text typed into a web page through a browser tool.
 - **Packages.** TW011 checks names, not contents: a compromised release of a declared or popular package does not ask. Installing from a dependency file does not ask either, even if that file was edited earlier in the session.
 - **Rewritten values.** Reuse of untrusted values is matched exactly or in a few encodings. Paraphrased, split or nested-encoded values are missed.
 - **Content detectors only report.** Hidden-text and encoded-text findings go to the audit log. They never block or ask.

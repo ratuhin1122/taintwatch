@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - TW010 asks before an MCP tool posts or sends content in a tainted session.
 - TW011 asks before running or installing a package that the project does not declare and that is
   not widely used, in a tainted session.
+- JavaScript given to browser MCP tools is checked for addresses outside the allowlist.
 - Experimental: untrusted results carry a note (`classifierContext`) for Claude Code's auto mode
   classifier.
 - Demo GIF rendered from recorded binary output (`scripts/demo-capture.py`, `scripts/demo-render.py`).
