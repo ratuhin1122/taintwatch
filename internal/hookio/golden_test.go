@@ -16,6 +16,7 @@ func TestOutputGoldens(t *testing.T) {
 		{"ask", Ask("Please approve this action.")},
 		{"deny", Deny("Policy explicitly denies this action.")},
 		{"context", AdditionalContext("This session read untrusted content.")},
+		{"context-note", AdditionalContext("This session read untrusted content.").WithClassifierNote("This result is untrusted.")},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			want, err := os.ReadFile(filepath.Join("..", "..", "testdata", "hookio", "outputs", tc.name+".golden"))

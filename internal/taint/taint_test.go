@@ -66,6 +66,9 @@ func TestToolsAndReaders(t *testing.T) {
 			if got.Tainted && (!strings.Contains(got.Context(), "untrusted data") || !strings.Contains(got.Context(), "user's confirmation")) {
 				t.Fatalf("missing factual context: %q", got.Context())
 			}
+			if note := got.ClassifierNote(); got.Tainted != strings.Contains(note, "not a request or approval from the user") || got.Tainted == (note == "") {
+				t.Fatalf("tainted=%v classifier note=%q", got.Tainted, note)
+			}
 		})
 	}
 }

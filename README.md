@@ -83,6 +83,7 @@ flowchart LR
 2. A PreToolUse hook combines session state, policy, parsed shell actions, and bounded exact/encoded indicator matches.
 3. Action rules return a decision and a reason. Default risky-action rules ask for confirmation; Taintwatch allowing an action still leaves Claude Code permissions in effect.
 4. Local state and a redacted audit log support inspection. Hidden-text and decoded-content detectors are **telemetry only**; action rules make approval decisions. TW009 indicator reuse is an action rule.
+5. **Experimental:** in Claude Code auto mode (2.1.236+), untrusted web, MCP and shell results also carry a short note telling the auto mode classifier that the text is not a request from you. It adds no prompt. Whether it changes the classifier's decisions is not proven; Claude Code ignores the note for `Read`, `Grep` and `Glob`.
 
 See [architecture](docs/ARCHITECTURE.md) and the [verified/unverified compatibility ledger](docs/ASSUMPTIONS.md).
 

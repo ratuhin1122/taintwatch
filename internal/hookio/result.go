@@ -12,6 +12,7 @@ import (
 type Result struct {
 	kind resultKind
 	text string
+	note string
 }
 
 type resultKind uint8
@@ -39,6 +40,15 @@ func Deny(reason string) Result { return Result{kind: deny, text: reason} }
 // prevent or undo execution. Verified in docs/ASSUMPTIONS.md, PostToolUse stdout.
 func AdditionalContext(text string) Result { return Result{kind: context, text: text} }
 
+// WithClassifierNote adds a note that Claude Code 2.1.236+ gives to its auto mode
+// classifier rather than to Claude. It applies only to AdditionalContext results.
+// The classifier reads it as application context, so callers must pass fixed text
+// and never tool output, paths, URLs or server names.
+func (r Result) WithClassifierNote(note string) Result {
+	r.note = note
+	return r
+}
+
 type preToolUseOutput struct {
 	HookEventName            string `json:"hookEventName"`
 	PermissionDecision       string `json:"permissionDecision"`
@@ -48,6 +58,7 @@ type preToolUseOutput struct {
 type postToolUseOutput struct {
 	HookEventName     string `json:"hookEventName"`
 	AdditionalContext string `json:"additionalContext"`
+	ClassifierContext string `json:"classifierContext,omitempty"`
 }
 
 // ExitCode is 0 for all structured results, including deny. This keeps decision
@@ -76,7 +87,7 @@ func (r Result) Write(w io.Writer) (int, error) {
 		output = struct {
 			HookSpecificOutput postToolUseOutput `json:"hookSpecificOutput"`
 		}{
-			postToolUseOutput{"PostToolUse", r.text},
+			postToolUseOutput{"PostToolUse", r.text, r.note},
 		}
 	default:
 		return 1, fmt.Errorf("encode hook result: invalid result kind %d", r.kind)

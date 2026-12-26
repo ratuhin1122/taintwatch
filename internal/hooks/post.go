@@ -143,7 +143,7 @@ func Post(ctx context.Context, stdin io.Reader, override, profile string, observ
 		lockBusy = m.Tainted && errors.Is(err, state.ErrLockTimeout)
 		outcome := failure("state update")
 		if m.Tainted {
-			outcome.Result = hookio.AdditionalContext(m.Context())
+			outcome.Result = taintResult(m)
 		}
 		return outcome
 	}
@@ -169,13 +169,13 @@ func Post(ctx context.Context, stdin io.Reader, override, profile string, observ
 	if err := audit.Write(store, record); err != nil {
 		o := postFailure(mode, "audit persistence")
 		if m.Tainted {
-			o.Result = hookio.AdditionalContext(m.Context())
+			o.Result = taintResult(m)
 		}
 		return o
 	}
 	completed = policyErr == nil && !parseFailed
 	if m.Tainted {
-		return Outcome{Result: hookio.AdditionalContext(m.Context()), Failure: warning}
+		return Outcome{Result: taintResult(m), Failure: warning}
 	}
 	if parseFailed {
 		return postFailure(mode, "shell parsing")
@@ -184,4 +184,10 @@ func Post(ctx context.Context, stdin io.Reader, override, profile string, observ
 		return postFailure(mode, "policy loading")
 	}
 	return Outcome{Failure: warning}
+}
+
+// taintResult tells Claude, and separately the auto mode classifier, that the
+// result is untrusted.
+func taintResult(m taint.Match) hookio.Result {
+	return hookio.AdditionalContext(m.Context()).WithClassifierNote(m.ClassifierNote())
 }

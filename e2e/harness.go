@@ -198,7 +198,7 @@ func (e *Env) tw(args ...string) Out { return e.exec(nil, e.bin, args...) }
 // Dec is what Claude Code would see, plus the rule ID from the audit log.
 type Dec struct {
 	Out
-	Decision, Reason, Context, Rule string
+	Decision, Reason, Context, Note, Rule string
 }
 
 type envelope struct {
@@ -207,6 +207,7 @@ type envelope struct {
 		D       string `json:"permissionDecision"`
 		R       string `json:"permissionDecisionReason"`
 		Context string `json:"additionalContext"`
+		Note    string `json:"classifierContext"`
 	} `json:"hookSpecificOutput"`
 }
 
@@ -224,7 +225,7 @@ func parse(o Out) Dec {
 	if v.H.D != "" {
 		d.Decision = v.H.D
 	}
-	d.Reason, d.Context = v.H.R, v.H.Context
+	d.Reason, d.Context, d.Note = v.H.R, v.H.Context, v.H.Note
 	return d
 }
 
